@@ -189,6 +189,33 @@ public sealed class PersistentWatchTests : IAsyncLifetime
     }
 
     [Theory(Timeout = TestTimeoutMilliseconds)]
+    [InlineData(WatchRemovalMode.Local)]
+    [InlineData(WatchRemovalMode.ServerConfirmed)]
+    [Trait("Acceptance", "T29")]
+    public async Task LastOwnerRemovalDefersCleanupUntilPendingSharerFails(WatchRemovalMode removal)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var first = await RegisterAsync(PersistentWatchMode.Persistent).ConfigureAwait(true);
+        var pending = Client.AddWatchAsync("/node", PersistentWatchMode.Persistent, token);
+        var add = await SessionTestSupport.NextAsync(_peer).ConfigureAwait(true);
+        var result = await first.RemoveAsync(removal, token).ConfigureAwait(true);
+        Assert.Equal(WatchRemovalStatus.SharedRegistrationRetained, result.Status);
+        Assert.Equal(0, _peer.Requests.Count);
+        _peer.Reply(add, (int)ZooKeeperErrorCode.NoAuth);
+        await Assert.ThrowsAsync<ZooKeeperException>(() => pending).ConfigureAwait(true);
+        var cleanup = await SessionTestSupport.NextAsync(_peer).ConfigureAwait(true);
+        AssertWatchRequest(
+            cleanup,
+            ZooKeeperOperation.RemoveWatches,
+            "/app/node",
+            WatchProtocol.Persistent
+        );
+        _peer.Reply(cleanup);
+        await BarrierAsync().ConfigureAwait(true);
+        Assert.Equal(0, Client.Manager.WatchCount);
+    }
+
+    [Theory(Timeout = TestTimeoutMilliseconds)]
     [InlineData(PersistentWatchMode.Persistent, WatchProtocol.Persistent)]
     [InlineData(PersistentWatchMode.PersistentRecursive, WatchProtocol.PersistentRecursive)]
     [Trait("Acceptance", "T28")]

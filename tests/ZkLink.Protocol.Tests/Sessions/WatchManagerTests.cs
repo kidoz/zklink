@@ -328,12 +328,104 @@ public sealed class WatchManagerTests
             );
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Acceptance", "T29")]
+    public void PendingSharerOwnsCleanupUntilCancellationOrFinalDisposal(bool cancelBeforeSend)
+    {
+        using var fixture = new RemovalFixture();
+        var first = fixture.Register();
+        var next = fixture.Manager.Begin(first.Path, first.Mode, fixture.Info);
+        fixture.Manager.Dispose(first);
+        lock (fixture.Gate)
+        {
+            fixture.Manager.PrepareCleanup();
+            if (cancelBeforeSend)
+            {
+                next.Canceled(fixture.Pending);
+            }
+            else
+            {
+                next.Replied(fixture.Pending, fixture.Reply);
+                fixture.Manager.PrepareCleanup();
+                Assert.True(next.Watch.Active);
+                fixture.Manager.Dispose(next.Watch);
+            }
+            fixture.Session.DidNotReceiveWithAnyArgs().TryWatchCleanup(default!, default!, out _);
+            fixture.Manager.PrepareCleanup();
+            fixture
+                .Session.Received(1)
+                .TryWatchCleanup(
+                    Arg.Is<WatchRequest>(request =>
+                        request.Path == first.Path && request.Mode == WatchProtocol.Any
+                    ),
+                    Arg.Any<IRequestObserver>(),
+                    out Arg.Any<Task<WireReply>?>()
+                );
+            Assert.Equal(0, fixture.Manager.Count);
+        }
+    }
+
+    [Fact(Timeout = 10000)]
+    [Trait("Acceptance", "T29")]
+    [Trait("Acceptance", "T35")]
+    public void CleanupDrainsDistinctPathsOnceWithoutCopyingTheBacklog()
+    {
+        const int paths = 4096;
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RemovalFixture(paths);
+        var removed = new HashSet<string>(paths, StringComparer.Ordinal);
+        var completed = Task.FromResult(fixture.Reply);
+        fixture
+            .Session.TryWatchCleanup(
+                Arg.Any<WatchRequest>(),
+                Arg.Any<IRequestObserver>(),
+                out Arg.Any<Task<WireReply>?>()
+            )
+            .Returns(call =>
+            {
+                Assert.True(removed.Add(call.Arg<WatchRequest>().Path));
+                call.Arg<IRequestObserver>().Replied(fixture.Pending, fixture.Reply);
+                call[2] = completed;
+                return true;
+            });
+        for (int i = 0; i < paths; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var watch = fixture.Register($"/node-{i}");
+            fixture.Manager.Dispose(watch);
+        }
+        lock (fixture.Gate)
+        {
+            fixture.Manager.PrepareCleanup();
+            Assert.Single(removed);
+            // Even the keys alone would cost over 60 KiB per snapshot on a 64-bit runtime.
+            // Allow ample room for the request, observer and substitute call tracking.
+            const int sample = 64;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < sample; i++)
+            {
+                fixture.Manager.PrepareCleanup();
+            }
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.True(
+                allocated < sample * 24 * 1024,
+                $"Allocated {allocated} bytes for {sample} removals."
+            );
+            Assert.Equal(sample + 1, removed.Count);
+            for (int i = sample + 1; i < paths; i++)
+            {
+                fixture.Manager.PrepareCleanup();
+            }
+            Assert.Equal(paths, removed.Count);
+        }
+    }
+
     private sealed class RemovalFixture : IDisposable
     {
         internal object Gate { get; } = new();
-        private readonly ClientOptionsSnapshot _options = ClientOptionsSnapshot.Capture(
-            SessionFixture.Options(watches: 2)
-        );
+        private readonly ClientOptionsSnapshot _options;
         internal IWatchSession Session { get; } = Substitute.For<IWatchSession>();
         internal WatchManager Manager { get; }
         internal ZooKeeperRequestInfo Info { get; } =
@@ -341,8 +433,9 @@ public sealed class WatchManagerTests
         internal PendingRequest Pending { get; }
         internal WireReply Reply { get; } = new(new ReplyHeader(1, 1, 0), new EmptyResult());
 
-        internal RemovalFixture()
+        internal RemovalFixture(int watches = 2)
         {
+            _options = ClientOptionsSnapshot.Capture(SessionFixture.Options(watches: watches));
             var telemetry = new TelemetryState();
             Session.Telemetry.Returns(telemetry);
             Session.Session.Returns(

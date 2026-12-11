@@ -19,6 +19,7 @@ internal sealed class WatchManager(
     private sealed class Bucket
     {
         internal readonly HashSet<ZooKeeperWatch> Handles = [];
+        internal LinkedListNode<Key>? CleanupNode;
         internal bool Dirty;
         internal bool Removing;
         internal bool Restoring;
@@ -35,7 +36,7 @@ internal sealed class WatchManager(
 
     private readonly object _gate = gate;
     private readonly Dictionary<Key, Bucket> _buckets = [];
-    private readonly HashSet<Key> _cleanup = [];
+    private readonly LinkedList<Key> _cleanup = [];
     private readonly Dictionary<string, Bucket> _recursive = new(StringComparer.Ordinal);
     private readonly HashSet<ZooKeeperWatch> _handles = [];
     private long _nextId;
@@ -92,6 +93,8 @@ internal sealed class WatchManager(
             );
             _handles.Add(watch);
             bucket.Handles.Add(watch);
+            // Defer removal while this registration could become the new owner.
+            UnqueueCleanup(bucket);
             return new WatchIntent(this, watch);
         }
     }
@@ -223,6 +226,8 @@ internal sealed class WatchManager(
         }
         else
         {
+            // A successful registration takes ownership of the server watch.
+            _buckets[For(watch)].Dirty = false;
             SetActive(watch, true);
         }
     }
@@ -253,7 +258,10 @@ internal sealed class WatchManager(
     private void Cleanup(Key key, bool restored = false)
     {
         SessionGate.RequireHeld(_gate);
-        if (_buckets.TryGetValue(key, out var bucket) && !Shared(bucket))
+        if (
+            _buckets.TryGetValue(key, out var bucket)
+            && !bucket.Handles.Any(static watch => watch.Active)
+        )
         {
             if (
                 !restored
@@ -265,8 +273,28 @@ internal sealed class WatchManager(
                 return;
             }
             bucket.Dirty = true;
-            _cleanup.Add(key);
-            session.WakeWriter();
+            QueueCleanup(key, bucket);
+        }
+    }
+
+    private void QueueCleanup(Key key, Bucket bucket)
+    {
+        SessionGate.RequireHeld(_gate);
+        if (!bucket.Dirty || bucket.Removing || bucket.CleanupNode is not null || Shared(bucket))
+        {
+            return;
+        }
+        bucket.CleanupNode = _cleanup.AddLast(key);
+        session.WakeWriter();
+    }
+
+    private void UnqueueCleanup(Bucket bucket)
+    {
+        SessionGate.RequireHeld(_gate);
+        if (bucket.CleanupNode is { } node)
+        {
+            _cleanup.Remove(node);
+            bucket.CleanupNode = null;
         }
     }
 
@@ -281,11 +309,7 @@ internal sealed class WatchManager(
         if (_buckets.TryGetValue(key, out var bucket))
         {
             bucket.Handles.Remove(watch);
-            if (bucket.Dirty && !Shared(bucket))
-            {
-                _cleanup.Add(key);
-                session.WakeWriter();
-            }
+            QueueCleanup(key, bucket);
             Prune(key, bucket);
         }
     }
@@ -312,13 +336,12 @@ internal sealed class WatchManager(
             if (session.Session.State != ZooKeeperSessionState.Connected && !bucket.Restoring)
             {
                 bucket.Dirty = false;
-                _cleanup.Remove(key);
+                UnqueueCleanup(bucket);
                 Prune(key, bucket);
                 return;
             }
             bucket.Dirty = true;
-            _cleanup.Add(key);
-            session.WakeWriter();
+            QueueCleanup(key, bucket);
         }
     }
 
@@ -330,7 +353,7 @@ internal sealed class WatchManager(
             bucket.Removing = false;
             bucket.Dirty = true;
             // Keep the cleanup record bounded until an explicit retry or disconnect.
-            _cleanup.Remove(key);
+            UnqueueCleanup(bucket);
         }
     }
 
@@ -404,11 +427,12 @@ internal sealed class WatchManager(
                 // This ordered request covers older cleanup intents. A newer intent
                 // can set Dirty again while its response is outstanding.
                 bucket.Dirty = false;
-                _cleanup.Remove(key);
+                UnqueueCleanup(bucket);
             }
-            if (mode == WatchRemovalMode.Local && active && !shared)
+            if (active && (mode == WatchRemovalMode.Local || shared))
             {
-                // Retain the active registration's slot for cleanup before releasing its last handle.
+                // A pending sharer can fail. Keep the cleanup obligation until it
+                // either takes ownership or releases the last handle.
                 Cleanup(key);
             }
             if (!watch.Pending)
@@ -674,24 +698,17 @@ internal sealed class WatchManager(
     internal void PrepareCleanup()
     {
         SessionGate.RequireHeld(_gate);
-        foreach (var key in _cleanup.ToArray())
+        while (_cleanup.First is { Value: var key })
         {
             var bucket = _buckets[key];
-            if (!bucket.Dirty || bucket.Removing)
-            {
-                continue;
-            }
+            UnqueueCleanup(bucket);
             if (HasRemovalOwner(key, bucket))
             {
-                // A pending read may fail; retain the old cleanup intent until a live
-                // registration consumes or relinquishes this shared server category.
-                _cleanup.Remove(key);
                 continue;
             }
             // Submit may synchronously notify the observer. Clear the older intent
             // first so a cancellation can install a fresh retry without being erased.
             bucket.Dirty = false;
-            _cleanup.Remove(key);
             if (
                 !session.TryWatchCleanup(
                     new WatchRequest(
@@ -705,7 +722,7 @@ internal sealed class WatchManager(
             )
             {
                 bucket.Dirty = true;
-                _cleanup.Add(key);
+                bucket.CleanupNode = _cleanup.AddFirst(key);
                 return;
             }
             bucket.Removing = !task!.IsCompleted;
@@ -852,6 +869,7 @@ internal sealed class WatchManager(
         foreach (var pair in _buckets.ToArray())
         {
             pair.Value.Dirty = false;
+            pair.Value.CleanupNode = null;
             pair.Value.Removing = false;
             pair.Value.Restoring = false;
             Prune(pair.Key, pair.Value);
@@ -953,6 +971,7 @@ internal sealed class WatchManager(
             if (manager._buckets.TryGetValue(key, out var bucket))
             {
                 bucket.Removing = false;
+                manager.QueueCleanup(key, bucket);
                 manager.Prune(key, bucket);
             }
         }

@@ -140,8 +140,15 @@ internal sealed partial class SessionManager
     {
         lock (_gate)
         {
-            if (_active?.Generation == generation && Scheduler.IsAttached(generation) && !_closing)
+            if (
+                _active?.Generation == generation
+                && Scheduler.IsAttached(generation)
+                && !_closing
+                && Scheduler.MaintenanceAvailable
+            )
+            {
                 _watches.PrepareCleanup();
+            }
         }
     }
 
