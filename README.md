@@ -12,16 +12,16 @@ ZkLink implements the Apache ZooKeeper client TCP protocol in managed C# for .NE
 ## Install the core package
 
 ```sh
-dotnet add package ZkLink --version 1.2.0
+dotnet add package ZkLink --version 1.4.0
 ```
 
-All three packages are published at **1.2.0**, whose core and DI packages provide `net10.0` assets for .NET 10 and .NET 11 applications. The current source also builds `net11.0` assets for the next release.
+All three packages are published at **1.4.0**, whose core and DI packages provide `net10.0` and `net11.0` assets for .NET 10 and .NET 11 applications.
 
 | Package | Purpose |
 | --- | --- |
-| [ZkLink](https://www.nuget.org/packages/ZkLink/1.2.0) | Core client with no third-party runtime dependencies |
-| [ZkLink.Extensions.DependencyInjection](https://www.nuget.org/packages/ZkLink.Extensions.DependencyInjection/1.2.0) | Optional DI and host-owned session lifetime |
-| [ZkLink.Analyzers](https://www.nuget.org/packages/ZkLink.Analyzers/1.2.0) | Optional compiler diagnostics; use `PrivateAssets="all"` |
+| [ZkLink](https://www.nuget.org/packages/ZkLink/1.4.0) | Core client with no third-party runtime dependencies |
+| [ZkLink.Extensions.DependencyInjection](https://www.nuget.org/packages/ZkLink.Extensions.DependencyInjection/1.4.0) | Optional DI and host-owned session lifetime |
+| [ZkLink.Analyzers](https://www.nuget.org/packages/ZkLink.Analyzers/1.4.0) | Optional compiler diagnostics; use `PrivateAssets="all"` |
 
 See the [release guide](docs/how-to/release-nuget.md) for verification and publishing
 details. Core and DI include portable symbols; analyzers are compiler-only.
@@ -40,7 +40,7 @@ of the final package across the declared client platforms.
 matrices described below also passed in hosted
 [candidate run 44317716440](https://github.com/kidoz/zklink/actions/runs/44317716440).
 - **Build:** SDK 11.0.100 is pinned, with central dependency versions and lock files; core has no third-party runtime dependencies. Public API changes are checked against nullable baselines. The [build workflow](.github/workflows/build.yml) defines Linux/Windows/macOS checks and separate Gradle-based Apache Java verification. All four native targets passed [publish and secure live checks](docs/how-to/verify-native-aot.md#evidence-and-remaining-qualification), with retained execution artifacts.
-- **Distribution:** local core candidates include package metadata, documentation, notices and source/symbol information. [Package inspection and installed-consumer identity checks](docs/how-to/verify-core-package.md) pass on Linux, Windows and macOS; Linux live-consumer checks cover both server versions. Package compatibility checks use the published 1.2.0 core and DI baselines. The project is [MIT-licensed](LICENSE); see the [dependency inventory](THIRD-PARTY-NOTICES.md).
+- **Distribution:** local core candidates include package metadata, documentation, notices and source/symbol information. [Package inspection and installed-consumer identity checks](docs/how-to/verify-core-package.md) pass on Linux, Windows and macOS; Linux live-consumer checks cover both server versions. Package compatibility checks use the published 1.3.0 core and DI baselines. The project is [MIT-licensed](LICENSE); see the [dependency inventory](THIRD-PARTY-NOTICES.md).
 
 The library lives in `src/`; `tests/` contains public-contract tests, protocol tests and an optional Java oracle. The [basic sample](samples/ZkLink.Samples.Basic) can connect, exercise CRUD with `--nodes`, run transactions with `--transactions`, query ephemerals/counts/identities with `--auxiliary`, and exercise one-shot, persistent and recursive watches with `--watches`.
 
