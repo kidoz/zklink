@@ -9,6 +9,8 @@ broader security, Native AOT or production qualification. See
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-12
+
 ### Added
 
 - Ship `net11.0` assemblies for `ZkLink` and `ZkLink.Extensions.DependencyInjection`
@@ -30,6 +32,22 @@ broader security, Native AOT or production qualification. See
 
 - Verify an already published version with `dev/prepare-aot.py` again. It failed
   with an unbound variable.
+
+- Keep a replacement watch registration when the last active handle requests
+  removal in `Local` or `ServerConfirmed` mode. The driver defers server removal
+  until the pending registration takes ownership or fails, so the replacement
+  watch is not removed.
+
+- Deliver buffered reconnect gaps before publishing `Connected`. If gap delivery
+  exhausts the event budget, the session faults without reporting readiness and
+  readers receive the terminal outcome.
+
+- Run TLS credential-provider cancellation callbacks in an isolated cancellation
+  path. A throwing callback no longer escapes the connection attempt or exposes
+  provider diagnostics, and the provider slot stays occupied until the callback
+  completes.
+
+- Dispose the session manager even when aborting an initial connection fails.
 
 ## [1.3.0] - 2026-11-24
 
