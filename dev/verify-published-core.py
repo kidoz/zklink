@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from core_package_artifacts import ROOT, sha256
+from release_candidate import FRAMEWORKS, asset
 from release_version import validate_version
 
 PUBLIC_SOURCE = "https://api.nuget.org/v3/index.json"
@@ -25,8 +26,6 @@ INDEXING_GUARD_SECONDS = 600
 HTTP_GUARD_SECONDS = 20
 POLL_SECONDS = 10
 MAXIMUM_DOWNLOAD_BYTES = 64 * 1024 * 1024
-ASSEMBLY_ENTRY = "lib/net10.0/ZkLink.dll"
-PDB_ENTRY = "lib/net10.0/ZkLink.pdb"
 
 
 def download(url, *, headers=None):
@@ -47,6 +46,24 @@ def download(url, *, headers=None):
         time.sleep(POLL_SECONDS)
 
 
+def verify_indexed_symbols(package_id, symbol_package, reports, run):
+    """Compare every indexed PDB with its original framework-specific symbol asset."""
+    hashes = {}
+    filename = package_id + ".pdb"
+    with zipfile.ZipFile(symbol_package) as archive:
+        for framework in FRAMEWORKS:
+            report = reports[framework]
+            pdb = download(f"{SYMBOL_SOURCE}/{filename}/{report['symbolServerKey']}/{filename}",
+                           headers={"SymbolChecksumValidationSupported": "1",
+                                    "SymbolChecksum": "SHA256:" + report["pdbChecksumSha256"]})
+            if pdb != archive.read(asset(package_id, framework, ".pdb")):
+                raise ValueError(f"Indexed symbols differ from release for {package_id} on {framework}")
+            (run / framework).mkdir(exist_ok=True)
+            (run / framework / filename).write_bytes(pdb)
+            hashes[framework] = hashlib.sha256(pdb).hexdigest().upper()
+    return hashes
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
@@ -63,7 +80,6 @@ def main():
         if metadata.findtext("{*}version") != version:
             raise ValueError("Public verification version mismatch")
         revision = metadata.find("{*}repository").attrib["commit"]
-        assembly_hash = hashlib.sha256(archive.read(ASSEMBLY_ENTRY)).hexdigest().upper()
 
     def command(name, arguments, environment=None):
         with (run / (name + ".log")).open("w") as output:
@@ -99,23 +115,24 @@ def main():
     (consumer / "Directory.Build.props").write_text("<Project />\n")
     config = consumer / "NuGet.Config"
     config.write_text('<configuration><packageSources><clear/><add key="public" value="' + PUBLIC_SOURCE + '"/></packageSources></configuration>\n')
-    environment = dict(os.environ, NUGET_PACKAGES=str(run / "package-cache"), ZKLINK_PACKAGE_ASSEMBLY_SHA256=assembly_hash)
-    command("public-only-restore", ["dotnet", "restore", str(consumer), "--configfile", str(config), "--no-cache", "-p:ZkLinkPackageVersion=" + version], environment)
+    environment = dict(os.environ, NUGET_PACKAGES=str(run / "package-cache"))
+    properties = ["-p:ZkLinkPackageVersion=" + version, "-p:ZkLinkVerifyAllFrameworks=true"]
+    command("public-only-restore", ["dotnet", "restore", str(consumer), "--configfile", str(config),
+                                    "--no-http-cache", *properties], environment)
     origin = json.loads((run / "package-cache/zklink" / version / ".nupkg.metadata").read_text())
     if origin["source"].rstrip("/") != PUBLIC_SOURCE:
         raise ValueError("Fresh consumer did not use the public package feed")
-    command("public-consumer-build", ["dotnet", "build", str(consumer), "-c", "Release", "--no-restore", "-p:ZkLinkPackageVersion=" + version], environment)
-    binary = consumer / "bin/Release/net10.0/ZkLink.PackageConsumer.dll"
-    command("public-consumer-identity", ["dotnet", str(binary), "--package-check"], environment)
-    pdb = download(SYMBOL_SOURCE + "/ZkLink.pdb/" + expected["symbols"]["symbolServerKey"] + "/ZkLink.pdb",
-                   headers={"SymbolChecksumValidationSupported": "1", "SymbolChecksum": "SHA256:" + expected["symbols"]["pdbChecksumSha256"]})
-    with zipfile.ZipFile(args.symbols) as symbols:
-        if pdb != symbols.read(PDB_ENTRY):
-            raise ValueError("Public symbols differ from the qualified symbols")
-    (run / "ZkLink.pdb").write_bytes(pdb)
+    command("public-consumer-build", ["dotnet", "build", str(consumer), "-c", "Release", "--no-restore", *properties], environment)
+    for framework in FRAMEWORKS:
+        binary = consumer / "bin/Release" / framework / "ZkLink.PackageConsumer.dll"
+        environment["ZKLINK_PACKAGE_ASSEMBLY_SHA256"] = expected["assemblySha256"][framework]
+        command(f"{framework}-consumer-assets", ["dotnet", str(inspector), "consumer",
+                str(consumer / "obj/project.assets.json"), str(binary.with_name("ZkLink.dll")), str(report), framework])
+        command(f"{framework}-consumer-identity", ["dotnet", str(binary), "--package-check"], environment)
+    symbol_hashes = verify_indexed_symbols("ZkLink", args.symbols, expected["symbols"], run)
     (run / "public-result.json").write_text(json.dumps({"version": version, "passed": True,
-        "published_package_sha256": sha256(published), "assembly_sha256": assembly_hash,
-        "public_feed_verified": True, "public_symbols_sha256": hashlib.sha256(pdb).hexdigest().upper()}, indent=2) + "\n")
+        "published_package_sha256": sha256(published), "assembly_sha256": expected["assemblySha256"],
+        "public_feed_verified": True, "public_symbols_sha256": symbol_hashes}, indent=2) + "\n")
     print("Public package consumer and indexed symbols: PASS")
 
 

@@ -26,6 +26,11 @@ broader security, Native AOT or production qualification. See
   `dotnet test` starts both frameworks at once, and the macOS revocation tests
   can only use loopback port 8080.
 
+### Fixed
+
+- Verify an already published version with `dev/prepare-aot.py` again. It failed
+  with an unbound variable.
+
 ## [1.3.0] - 2026-11-24
 
 ### Added

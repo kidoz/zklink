@@ -14,23 +14,23 @@ if ! preparation=$(python3 dev/prepare-core-package.py "$@"); then
 fi
 printf '%s\n' "${preparation}"
 manifest=$(sed -n 's/^.*Manifest: //p' <<<"${preparation}")
-IFS=$'\t' read -r run assembly_hash net10_binary net11_binary < <(python3 - "${manifest}" <<'PYTHON'
+IFS=$'\t' read -r run net10_hash net11_hash net10_binary net11_binary < <(python3 - "${manifest}" <<'PYTHON'
 import sys
 sys.path.insert(0, 'dev')
 from core_package_artifacts import read_manifest
+from release_candidate import FRAMEWORKS
 manifest, data = read_manifest(sys.argv[1])
-consumers = [data['consumers'][framework] for framework in ('net10.0', 'net11.0')]
-print('\t'.join([str(manifest.parent), data['assemblySha256'],
-                 *(str(manifest.parent / binary) for binary in consumers)]))
+# Each framework loads its own package asset, so each consumer expects its own assembly hash.
+print('\t'.join([str(manifest.parent), *(data['assemblySha256'][framework] for framework in FRAMEWORKS),
+                 *(str(manifest.parent / data['consumers'][framework]) for framework in FRAMEWORKS)]))
 PYTHON
 )
 # read must fail before any fixture starts if the manifest check failed.
-if [[ -z "${run}" || -z "${assembly_hash}" || -z "${net10_binary}" || -z "${net11_binary}" ]]; then
+if [[ -z "${run}" || -z "${net10_hash}" || -z "${net11_hash}" || -z "${net10_binary}" || -z "${net11_binary}" ]]; then
   echo "Missing verified package consumer manifest." >&2
   exit 1
 fi
-readonly run net10_binary net11_binary manifest
-export ZKLINK_PACKAGE_ASSEMBLY_SHA256="${assembly_hash}"
+readonly run net10_hash net11_hash net10_binary net11_binary manifest
 nonce=$(python3 -c 'import sys; sys.path.insert(0, "dev"); from core_package_artifacts import candidate_nonce; print(candidate_nonce())')
 readonly nonce
 docker compose version >"${run}/compose-version.txt"
@@ -84,8 +84,11 @@ for server_version in 3.8.7 3.9.6; do
     grep -Fq "Apache ZooKeeper, version ${server_version} " "${run}/${server_version}-${service}-version.txt"
     compose exec -T "${service}" bash /opt/zklink/zookeeper-healthcheck.sh >"${run}/${server_version}-${service}-readiness.txt" 2>&1
     endpoint=$(compose port "${service}" 2181)
-    for binary in "${net10_binary}" "${net11_binary}"; do
-      framework=$(basename "$(dirname "${binary}")")
+    for framework in net10.0 net11.0; do
+      case "${framework}" in
+        net10.0) binary="${net10_binary}"; export ZKLINK_PACKAGE_ASSEMBLY_SHA256="${net10_hash}" ;;
+        net11.0) binary="${net11_binary}"; export ZKLINK_PACKAGE_ASSEMBLY_SHA256="${net11_hash}" ;;
+      esac
       log="${run}/${server_version}-${service}-${framework}-consumer.txt"
       # Reuse the existing process-group guard; a managed deadline alone cannot bound a stuck host.
       ZKLINK_USER=zklink-package-consumer ZKLINK_PASSWORD="$(openssl rand -hex 16)" \

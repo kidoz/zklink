@@ -13,10 +13,37 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_NAME = "candidate.json"
 SCHEMA_VERSION = 1
 MAXIMUM_MANIFEST_BYTES = 1024 * 1024
+# Application frameworks, earliest first. A package ships a complete asset set for each of them.
+FRAMEWORKS = ("net10.0", "net11.0")
 
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest().upper()
+
+
+def asset(package_id, framework, suffix=".dll"):
+    return f"lib/{framework}/{package_id}{suffix}"
+
+
+def shipped_frameworks(names, package_id, suffixes):
+    """Return the frameworks with a complete asset set, earliest first."""
+    shipped = []
+    for framework in FRAMEWORKS:
+        required = {asset(package_id, framework, suffix) for suffix in suffixes}
+        if not required & set(names):
+            break
+        if not required <= set(names):
+            raise ValueError(f"Incomplete {package_id} assets for {framework}")
+        shipped.append(framework)
+    return shipped
+
+
+def compiler_input(names, package_id, framework):
+    """Return the assembly a consumer on `framework` compiles against."""
+    shipped = shipped_frameworks(names, package_id, (".dll",))
+    if framework not in FRAMEWORKS or not shipped:
+        raise ValueError(f"No {package_id} assembly for {framework}")
+    return asset(package_id, min(shipped[-1], framework, key=FRAMEWORKS.index))
 
 
 def runtime_inputs():

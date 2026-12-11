@@ -12,12 +12,17 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
-from release_candidate import ROOT, read_candidate, sha256
+from release_candidate import FRAMEWORKS, ROOT, asset, compiler_input, read_candidate, sha256, shipped_frameworks
 from release_version import validate_version
 
 PACKAGES = {"ZkLink": True, "ZkLink.Extensions.DependencyInjection": True, "ZkLink.Analyzers": False}
 MANIFEST = "release-packages.json"
-CONSUMER_FRAMEWORKS = ("net10.0", "net11.0")
+# .NET 11 provides the dependency-injection and hosting abstractions in its shared framework.
+DI_DEPENDENCIES = {
+    "net10.0": {"ZkLink", "Microsoft.Extensions.DependencyInjection.Abstractions",
+                "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions", "Microsoft.Extensions.Hosting.Abstractions"},
+    "net11.0": {"ZkLink", "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions"},
+}
 PUBLIC_SOURCE = "https://api.nuget.org/v3/index.json"
 REPOSITORY = "https://github.com/kidoz/zklink"
 
@@ -32,7 +37,8 @@ def filenames(version):
             for suffix in ([".nupkg", ".snupkg"] if symbols else [".nupkg"])]
 
 
-def inspect_package(path, package_id, version, revision, *, symbols=False, published_legacy_di=False):
+def inspect_package(path, package_id, version, revision, *, symbols=False, published_legacy_di=False,
+                    frameworks=FRAMEWORKS):
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         require(len(names) == len(set(names)), "Duplicate package member")
@@ -43,31 +49,40 @@ def inspect_package(path, package_id, version, revision, *, symbols=False, publi
         repository = metadata.find("{*}repository")
         require(repository is not None and repository.get("url") == REPOSITORY
                 and repository.get("commit") == revision, "Package source mismatch")
+        shipped = []
+        if package_id != "ZkLink.Analyzers":
+            shipped = shipped_frameworks(names, package_id, (".pdb",) if symbols else (".dll", ".xml"))
+            missing = [framework for framework in frameworks if framework not in shipped]
+            require(not missing, f"Missing {package_id} {'symbol' if symbols else 'runtime'} assets for {', '.join(missing)}")
         if symbols:
-            require("lib/net10.0/" + package_id + ".pdb" in names, "Missing portable symbols")
             return
         require(metadata.findtext("{*}license") == "MIT", "Missing MIT license metadata")
         require({"README.md", "LICENSE", "THIRD-PARTY-NOTICES.md"}.issubset(names), "Missing package documentation/notices")
-        dependencies = {item.get("id"): item.get("version") for item in metadata.findall(".//{*}dependency")}
+        groups = metadata.findall("{*}dependencies/{*}group")
+        targets = [group.get("targetFramework") for group in groups]
+        require(len(targets) == len(set(targets)), "Duplicate dependency group")
         if package_id == "ZkLink.Extensions.DependencyInjection":
-            expected = {"ZkLink", "Microsoft.Extensions.DependencyInjection.Abstractions",
-                        "Microsoft.Extensions.Hosting.Abstractions"}
+            require(not metadata.findall("{*}dependencies/{*}dependency"), "Ungrouped DI dependency")
+            expected = {framework: set(identifiers) for framework, identifiers in DI_DEPENDENCIES.items()}
+            core_range = f"[{version}]"
             if published_legacy_di:
                 require(version in {"1.0.1", "1.0.2", "1.0.3"}, "Unknown legacy DI package version")
                 core_range = version
-            else:
-                expected.add("Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions")
-                core_range = f"[{version}]"
-            require(set(dependencies) == expected, "Unexpected DI dependencies")
-            require(dependencies["ZkLink"] == core_range, "DI package requires a different core version range")
+                expected["net10.0"].discard("Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions")
+            require(set(targets) == set(shipped), "Unexpected DI dependency groups")
+            for group in groups:
+                dependencies = group.findall("{*}dependency")
+                versions = {item.get("id"): item.get("version") for item in dependencies}
+                require(len(versions) == len(dependencies) and set(versions) == expected[group.get("targetFramework")],
+                        "Unexpected DI dependencies")
+                require(versions["ZkLink"] == core_range, "DI package requires a different core version range")
         else:
-            require(not dependencies, "Core and analyzers must have no runtime package dependencies")
+            require(not metadata.findall(".//{*}dependency"), "Core and analyzers must have no runtime package dependencies")
+            if package_id == "ZkLink":
+                require(set(targets) == set(shipped), "Unexpected core dependency groups")
         if package_id == "ZkLink.Analyzers":
             require("analyzers/dotnet/cs/ZkLink.Analyzers.dll" in names
                     and not any(name.startswith(("lib/", "runtimes/")) for name in names), "Invalid analyzer assets")
-        else:
-            require({"lib/net10.0/" + package_id + suffix for suffix in [".dll", ".xml"]}.issubset(names),
-                    "Missing runtime assembly or XML documentation")
 
 
 def check_packages(feed, version):
@@ -129,6 +144,7 @@ def consumer(feed, version, run, *, public=False):
                                       "--force-evaluate", *properties], environment=environment)
     command(run, "consumer-locked-restore", ["dotnet", "restore", str(project), "--configfile", str(config_path),
                                              "--locked-mode", *properties], environment=environment)
+    hashes = {}
     for package_id in PACKAGES:
         installed = cache / package_id.lower() / version
         origin = json.loads((installed / ".nupkg.metadata").read_text())["source"]
@@ -140,13 +156,17 @@ def consumer(feed, version, run, *, public=False):
                     if not entry.is_dir() and entry.filename != ".signature.p7s":
                         require(actual.read(entry.filename) == original.read(entry.filename), "Installed package payload differs")
             if package_id != "ZkLink.Analyzers":
-                variable = "ZKLINK_EXPECTED_CORE_SHA256" if package_id == "ZkLink" else "ZKLINK_EXPECTED_DI_SHA256"
-                environment[variable] = hashlib.sha256(original.read("lib/net10.0/" + package_id + ".dll")).hexdigest().upper()
+                names = original.namelist()
+                hashes[package_id] = {framework: hashlib.sha256(
+                    original.read(compiler_input(names, package_id, framework))).hexdigest().upper()
+                    for framework in FRAMEWORKS}
     clean = command(run, "consumer-build", ["dotnet", "build", str(project), "-c", "Release", "--no-restore", *properties],
                     environment=environment)
     require("ZKL000" not in clean, "Clean package consumer reported analyzer diagnostics")
-    for framework in CONSUMER_FRAMEWORKS:
+    for framework in FRAMEWORKS:
         binary = project / "bin/Release" / framework / "ZkLink.ReleaseConsumer.dll"
+        environment["ZKLINK_EXPECTED_CORE_SHA256"] = hashes["ZkLink"][framework]
+        environment["ZKLINK_EXPECTED_DI_SHA256"] = hashes["ZkLink.Extensions.DependencyInjection"][framework]
         output = command(run, f"consumer-run-{framework}", ["dotnet", str(binary)], environment=environment)
         require("Release package identities and DI registration: PASS" in output, "Package consumer did not pass")
         diagnostic_log = run / f"consumer-diagnostic-{framework}.log"
@@ -170,7 +190,7 @@ def symbol_reports(feed, version, run):
                     str(feed / (package_id + "." + version + ".nupkg")),
                     str(feed / (package_id + "." + version + ".snupkg")), package_id, revision, str(report)])
             reports[package_id] = json.loads(report.read_text())
-    return reports
+    return reports  # {package: {framework: report}}
 
 
 def main():
@@ -209,16 +229,15 @@ def main():
             path = run / (package_id + "." + record["version"] + ".nupkg")
             path.write_bytes(public.download("https://api.nuget.org/v3-flatcontainer/" + lower + "/" + record["version"]
                                             + "/" + lower + "." + record["version"] + ".nupkg"))
-        for package_id, report in reports.items():
-            pdb = public.download(public.SYMBOL_SOURCE + "/" + package_id + ".pdb/" + report["symbolServerKey"] + "/" + package_id + ".pdb",
-                  headers={"SymbolChecksumValidationSupported": "1", "SymbolChecksum": "SHA256:" + report["pdbChecksumSha256"]})
-            with zipfile.ZipFile(feed / (package_id + "." + record["version"] + ".snupkg")) as symbols:
-                require(pdb == symbols.read("lib/net10.0/" + package_id + ".pdb"), "Indexed symbols differ from release")
+        for package_id, frameworks in reports.items():
+            symbol_package = feed / (package_id + "." + record["version"] + ".snupkg")
+            public.verify_indexed_symbols(package_id, symbol_package, frameworks, run)
     consumer(feed, record["version"], run, public=args.mode == "public")
     (run / "result.json").write_text(json.dumps({"version": record["version"], "passed": True,
-        "packages": list(PACKAGES), "consumer_frameworks": list(CONSUMER_FRAMEWORKS),
+        "packages": list(PACKAGES), "consumer_frameworks": list(FRAMEWORKS),
         "public_feed_verified": args.mode == "public",
-        "indexed_symbols_verified": list(reports) if args.mode == "public" else []}, indent=2) + "\n")
+        "indexed_symbols_verified": {package_id: list(frameworks) for package_id, frameworks in reports.items()}
+        if args.mode == "public" else {}}, indent=2) + "\n")
     print("All three installed release packages and analyzer diagnostic: PASS")
 
 

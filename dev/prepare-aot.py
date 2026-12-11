@@ -12,9 +12,9 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from aot_artifacts import ROOT, RIDS, native_header, sha256
-from aot_packages import DI_ID, PUBLIC_FEED, inspect_di, public_packages
+from aot_packages import DI_ID, PUBLIC_FEED, inspect_di, public_packages, verify_native_inputs
 from release_version import local_candidate_version, validate_version
-from release_candidate import from_environment, write_candidate
+from release_candidate import FRAMEWORKS, from_environment, write_candidate
 
 def input_hashes():
     inputs = [ROOT / "src/ZkLink/ZkLink.csproj", ROOT / "src/ZkLink/packages.lock.json", *sorted((ROOT / "src/ZkLink").rglob("*.cs"))]
@@ -37,7 +37,7 @@ def main():
     if len(sys.argv) > 2 or not rid or rid != host:
         raise SystemExit("Use the matching linux-x64, linux-arm64, win-x64 or osx-arm64 host; cross publication is not qualification.")
     framework = os.environ.get("ZKLINK_AOT_TARGET_FRAMEWORK", "net10.0")
-    if framework not in {"net10.0", "net11.0"}:
+    if framework not in FRAMEWORKS:
         raise SystemExit("ZKLINK_AOT_TARGET_FRAMEWORK must be net10.0 or net11.0.")
     artifacts = ROOT / "artifacts" / "aot"
     artifacts.mkdir(parents=True, exist_ok=True)
@@ -69,6 +69,7 @@ def main():
     if compiler:
         with (run / "native-toolchain.txt").open("w", encoding="utf-8") as output:
             subprocess.run([compiler, "--version"] if pathlib.Path(compiler).stem != "cl" else [compiler], stdout=output, stderr=subprocess.STDOUT, check=False)
+    di_id = DI_ID
     if published:
         package_report, di_report = public_packages(feed, version)
         (run / "package.json").write_text(json.dumps(package_report, indent=2) + "\n", encoding="utf-8")
@@ -92,8 +93,9 @@ def main():
         command("di-pack", ["dotnet", "pack", "src/ZkLink.Extensions.DependencyInjection", "-c", "Release", package_build,
                            "--no-restore", f"-p:Version={version}", "-p:ContinuousIntegrationBuild=true", "-o", str(feed)])
         di_report = inspect_di(feed, version, revision)
-    di_id = DI_ID
-    di_assembly_hash = di_report["assemblySha256"]
+        di_package = feed / f"{di_id}.{version}.nupkg"
+        command("di-symbols", ["dotnet", str(inspector), "symbols", str(di_package),
+                               str(di_package.with_suffix(".snupkg")), di_id, revision, str(run / "di-symbols.json")])
 
     config = ET.Element("configuration")
     sources = ET.SubElement(config, "packageSources")
@@ -141,16 +143,8 @@ def main():
         command(name + "-restore", ["dotnet", "restore", str(project), "--configfile", str(config_path), "--force-evaluate", *properties], cwd=project)
         command(name + "-locked-restore", ["dotnet", "restore", str(project), "--configfile", str(config_path), "--locked-mode", *properties], cwd=project)
         assets = json.loads((project / "obj/project.assets.json").read_text(encoding="utf-8"))
-        library = assets["libraries"][f"ZkLink/{version}"]
-        if library["type"] != "package" or any(value["type"] == "project" for value in assets["libraries"].values()):
-            raise SystemExit("Native consumer resolved a source project.")
-        installed = run / "package-cache" / library["path"] / "lib/net10.0/ZkLink.dll"
-        if sha256(installed) != package_report["assemblySha256"]:
-            raise SystemExit("Native compiler input differs from the candidate.")
-        di_library = assets["libraries"][f"{di_id}/{version}"]
-        di_installed = run / "package-cache" / di_library["path"] / f"lib/net10.0/{di_id}.dll"
-        if di_library["type"] != "package" or sha256(di_installed) != di_assembly_hash:
-            raise SystemExit("Native DI compiler input differs from the packed candidate.")
+        verify_native_inputs(assets, run / "package-cache", feed, version, framework, rid,
+                             {"ZkLink": package_report, di_id: di_report})
         output = run / (name + "-publish")
         command(name + "-publish", ["dotnet", "publish", str(project), "-c", "Release", "--no-restore", *properties, "-o", str(output)], cwd=project)
         log = (run / (name + "-publish.txt")).read_text(encoding="utf-8")

@@ -51,8 +51,9 @@ def main():
         case.mkdir()
         print(f"Case {i + 1}/{args.cases}, seed {candidate}", flush=True)
         with (case / "test.log").open("w") as log:
+            # One framework writes one coverage report; dotnet test would run both concurrently.
             result = subprocess.run([
-                "dotnet", "test", "--project", PROJECT, "-c", "Release", "--no-build",
+                "dotnet", "test", "--project", PROJECT, "-c", "Release", "--no-build", "--framework", "net10.0",
                 "--filter-class", "*DecoderPropertyTests", "--results-directory", case,
                 "--coverage", "--coverage-output-format", "cobertura", "--coverage-output", "decoder.xml",
             ], env={**os.environ, "ZKLINK_DECODER_CAMPAIGN_SEED": str(candidate)},

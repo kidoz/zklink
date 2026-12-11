@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from core_package_artifacts import ROOT, input_hashes, sha256
 from release_version import local_candidate_version, validate_version
-from release_candidate import from_environment, write_candidate
+from release_candidate import FRAMEWORKS, from_environment, write_candidate
 
 COMMAND_GUARD_SECONDS = 300
 
@@ -102,11 +102,11 @@ def main():
     files = [package, symbols, validation, run / "compatibility.json",
              consumer / "obj/packages.lock.json", assets, config_path]
     consumers = {}
-    environment["ZKLINK_PACKAGE_ASSEMBLY_SHA256"] = report["assemblySha256"]
-    wrong_environment = environment | {"ZKLINK_PACKAGE_ASSEMBLY_SHA256": "incorrect"}
-    for framework in ("net10.0", "net11.0"):
+    for framework in FRAMEWORKS:
         binary = consumer / "bin/Release" / framework / "ZkLink.PackageConsumer.dll"
         assembly = binary.with_name("ZkLink.dll")
+        environment["ZKLINK_PACKAGE_ASSEMBLY_SHA256"] = report["assemblySha256"][framework]
+        wrong_environment = environment | {"ZKLINK_PACKAGE_ASSEMBLY_SHA256": "incorrect"}
         command(f"{framework}-consumer-assets", ["dotnet", str(inspector), "consumer", str(assets),
                 str(assembly), str(validation), framework], marker="Package validation: PASS")
         command(f"{framework}-consumer-identity", ["dotnet", str(binary), "--package-check"],
