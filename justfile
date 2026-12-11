@@ -16,9 +16,9 @@ restore: tools
 build configuration="Release":
     dotnet build ZkLink.slnx --configuration "$1"
 
-# Run a selected test project through Microsoft.Testing.Platform.
-test project:
-    dotnet test --project "$1" --configuration Release
+# Run a selected test project on one target framework (net10.0 or net11.0) through Microsoft.Testing.Platform.
+test project framework="net10.0":
+    dotnet test --project "$1" --configuration Release --framework "$2"
 
 # Pack and inspect the core, then run installed-package examples on both versions.
 package-check:

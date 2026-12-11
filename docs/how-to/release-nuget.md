@@ -9,7 +9,7 @@ verify all three packages, DI registration, and analyzer diagnostics. One
 checksum manifest covers all packages. A separate job publishes the three
 packages through NuGet trusted publishing. A final job checks public-only
 installation of all three and the
-indexed core/DI PDBs.
+indexed core/DI PDBs of both frameworks.
 
 Build and test jobs have read-only permissions. Only the publish job receives
 NuGet credentials through GitHub OIDC in the `nuget` environment.

@@ -10,9 +10,12 @@ dotnet restore ZkLink.slnx --locked-mode
 dotnet tool restore
 dotnet csharpier check .
 dotnet build ZkLink.slnx -c Release --no-restore
-dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore
-dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore
-dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore
+dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore --framework net10.0
+dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore --framework net11.0
+dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --framework net10.0
+dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --framework net11.0
+dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore --framework net10.0
+dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore --framework net11.0
 dotnet test --project tests/ZkLink.Analyzers.Tests -c Release --no-build --no-restore
 dotnet test --project tests/ZkLink.FaultTests -c Release --no-build --no-restore --filter-trait Fixture=ProxyUnit
 dotnet test --project tests/ZkLink.IntegrationTests -c Release --no-build --no-restore --filter-class '*WatchReconnectProxyTests'
@@ -21,7 +24,10 @@ bash dev/test-analyzers-package.sh
 ```
 
 Require every command to exit successfully. These commands mirror the
-[build workflow](../../.github/workflows/build.yml).
+[build workflow](../../.github/workflows/build.yml). The public-contract,
+protocol and dependency-injection suites run once per framework: `dotnet test`
+starts both frameworks at the same time, and the macOS revocation tests can only
+use loopback port 8080.
 
 If formatting fails, run `just format`, review the resulting diff, and rerun the
 format check. If locked restore fails after an intentional dependency change,
@@ -59,7 +65,8 @@ just test tests/ZkLink.Analyzers.Tests
 ```
 
 All four suites are server-free. Use `--project` with `dotnet test`; this repository
-selects Microsoft.Testing.Platform in [global.json](../../global.json).
+selects Microsoft.Testing.Platform in [global.json](../../global.json). Append
+`net11.0` to a `just test` command to run a suite on .NET 11.
 
 ## Exercise decoder properties with coverage feedback
 

@@ -24,8 +24,9 @@ Missing prerequisites and failed checks return a nonzero exit code. A plain
 `dotnet pack src/ZkLink -c Release` uses the core project's version and omits the
 consumer checks.
 
-The check inspects the package for the core `net10.0` assembly, XML API
-documentation, package README, MIT license and third-party notices. Unexpected
+The check inspects the package for the core `net10.0` and `net11.0` assemblies
+with XML API documentation, plus the package README, MIT license and third-party
+notices. Unexpected
 assets and runtime package dependencies are rejected. Assembly references must
 belong to the installed .NET runtime. SDK package validation and the existing
 public API analyzer run during the build. The SDK also compares the package
@@ -38,8 +39,8 @@ record the core API released through 1.2.0.
 The build uses a fresh package cache and the public NuGet feed for the released
 baseline. This is a build-time download; it adds no runtime package dependency.
 An independent invocation of the same SDK validator compares the inspected
-candidate bytes, then checks that altered copies with a removed member or renamed
-parameter are rejected. Local candidate versions preserve the project's numeric
+candidate bytes, then checks that an altered copy of either assembly with a
+removed member or renamed parameter is rejected. Local candidate versions preserve the project's numeric
 version prefix so their assembly version can pass the released baseline check.
 
 Behavioral compatibility and release readiness require separate checks. The
@@ -47,7 +48,7 @@ Behavioral compatibility and release readiness require separate checks. The
 See Microsoft's [baseline validator](https://learn.microsoft.com/dotnet/fundamentals/apicompat/package-validation/baseline-version-validator)
 and [parameter-name and attribute rules](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#package-validation-properties).
 
-The symbol check verifies the portable PDB identity and checksum against the DLL,
+The symbol check verifies each framework's portable PDB identity and checksum against its DLL,
 repository revision and Source Link mapping, and the checksum of every embedded
 source document. Source Link identifies the base Git revision; embedded sources
 preserve the exact candidate, including local working-tree changes. This checks
@@ -58,7 +59,7 @@ to this candidate. A fresh package cache, exact version constraint and local-onl
 package source prevent reuse of an older candidate. Its generated dependency
 lock is restored again in locked mode. The check requires package-only compile
 and runtime assets for both `net10.0` and `net11.0`, compares each output DLL
-with the same package asset, and verifies the loaded assembly hash without connecting. The consumer's exact
+with the package asset built for that framework, and verifies the loaded assembly hash without connecting. The consumer's exact
 `--package-check` mode exits after this identity check, before reading connection
 settings or credentials. An incorrect expected assembly hash must fail.
 
@@ -89,9 +90,10 @@ a finite deadline and acknowledged close. Each server's exact version and
 authenticated readiness are checked. Final authenticated probes, server logs
 and removal of the owned containers and volumes run on success and failure.
 
-Altered local artifacts also verify rejection of extra assets, dependencies,
-wrong versions, damaged symbols, incorrect source links/checksums, source-project
-resolution and mismatched assembly hashes. These failures are expected checks.
+Altered local artifacts also verify rejection of extra assets, missing
+`net11.0` assets, dependencies, wrong versions, damaged symbols, incorrect
+source links/checksums, source-project resolution and mismatched assembly
+hashes. These failures are expected checks.
 
 ## Inspect evidence
 

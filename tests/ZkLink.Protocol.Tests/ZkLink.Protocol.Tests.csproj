@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <TargetFramework />
+    <TargetFrameworks>$(ZkLinkTargetFrameworks)</TargetFrameworks>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Xunit" />

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework />
+    <TargetFrameworks>$(ZkLinkTargetFrameworks)</TargetFrameworks>
     <Description>Microsoft.Extensions.DependencyInjection registration and host-owned lifetime for ZkLink.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>

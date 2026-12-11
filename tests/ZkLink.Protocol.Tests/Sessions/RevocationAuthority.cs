@@ -71,7 +71,20 @@ internal sealed class RevocationAuthority : IAsyncDisposable
                 throw new ArgumentOutOfRangeException(nameof(maximumRequests));
             }
             _maximumRequests = maximumRequests;
-            _listener.Start();
+            try
+            {
+                _listener.Start();
+            }
+            catch (SocketException exception)
+                when (exception.SocketErrorCode == SocketError.AddressAlreadyInUse)
+            {
+                // Apple's policy permits only this port, so test processes must take turns.
+                throw new InvalidOperationException(
+                    $"The revocation responder cannot listen on loopback port {AppleResponderPort}."
+                        + " Free the port, or run the suite for one framework at a time with --framework.",
+                    exception
+                );
+            }
             // Isolate Apple responder caches by host as well as issuer, path and port.
             string responderHost = OperatingSystem.IsMacOS()
                 ? $"zklink-{Guid.NewGuid():N}.localhost"

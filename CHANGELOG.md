@@ -9,6 +9,23 @@ broader security, Native AOT or production qualification. See
 
 ## [Unreleased]
 
+### Added
+
+- Ship `net11.0` assemblies for `ZkLink` and `ZkLink.Extensions.DependencyInjection`
+  next to the `net10.0` ones. .NET 11 applications now use assemblies compiled
+  for .NET 11. `net10.0` remains the baseline and the language version is still
+  C# 14. On `net11.0` the dependency-injection package depends only on the
+  health-check abstractions, because .NET 11 provides the dependency-injection
+  and hosting abstractions in its shared framework.
+
+### Changed
+
+- Build the public-contract, protocol and dependency-injection suites for
+  `net10.0` and `net11.0`. Run each of them once per framework with
+  `--framework`, or pass `net11.0` as the second argument to `just test`. A bare
+  `dotnet test` starts both frameworks at once, and the macOS revocation tests
+  can only use loopback port 8080.
+
 ## [1.3.0] - 2026-11-24
 
 ### Added

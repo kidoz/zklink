@@ -24,6 +24,8 @@ ZKLINK_AOT_TARGET_FRAMEWORK=net11.0 just aot-portable-check
 
 The command packs and inspects local core and dependency-injection candidates at
 the same source revision and version, then publishes two independent executables.
+Each consumer framework compiles the package assets built for it; packages
+published before the `net11.0` assets supply their `net10.0` assets instead.
 When a shared core candidate is supplied, its original bytes are reused and DI
 is packed separately from that source. `ZkLink.AotAnalysis` roots both libraries for
 implementation analysis. `ZkLink.AotSmoke` calls representative public APIs without

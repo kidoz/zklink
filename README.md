@@ -15,7 +15,7 @@ ZkLink implements the Apache ZooKeeper client TCP protocol in managed C# for .NE
 dotnet add package ZkLink --version 1.2.0
 ```
 
-All three packages are published at **1.2.0**. The core and DI packages provide `net10.0` assets for .NET 10 and .NET 11 applications.
+All three packages are published at **1.2.0**, whose core and DI packages provide `net10.0` assets for .NET 10 and .NET 11 applications. The current source also builds `net11.0` assets for the next release.
 
 | Package | Purpose |
 | --- | --- |
@@ -34,9 +34,9 @@ of the final package across the declared client platforms.
 ## Current repository state
 
 - **Solution:** `ZkLink.slnx` with the core, dependency-injection and analyzer libraries, the .NET test suites, package-validation tooling and a runnable connection sample.
-- **Target:** `net10.0` library assets with C# 14, nullable reference types, and warnings as errors. Package verification builds and runs applications targeting both `net10.0` and `net11.0`.
+- **Target:** `net10.0` and `net11.0` library assets built from the same sources, with C# 14, nullable reference types, and warnings as errors. Package verification builds and runs applications targeting both `net10.0` and `net11.0` against the assets compiled for each.
 - **Code:** checked protocol encoding/decoding for node, ACL, transaction and control messages; bounded asynchronous framing; new/resume handshake records; connection-string parsing and namespace translation. Public supporting types include immutable results, create options and failure/removal contracts. One explicit session per client, negotiated-timeout heartbeats, endpoint rotation, same-session reconnect, cancellation outcomes and close cleanup are implemented. Sent application requests are never replayed automatically.
-- **Tests:** xUnit suites cover Apache Java fixtures for all implemented opcodes, transaction success/error shapes, every reply split and truncation, all UTF-16 path code units, chroot boundaries and supporting public contracts. A bounded scripted stream and loopback fake server exercise delayed delivery, partial writes, dropped replies and handshake exchanges. Virtual-time tests exercise session and request lifecycles. Loopback TLS tests check chain/name validation, certificate expiry and mutual authentication. The managed connection sample has passed digest auth, sync and acknowledged close on every node of both pinned versions. Live .NET tests cover CRUD, versions, null/empty and 1,000,000-byte data, create modes, chroot, ACL authorization and acknowledged-close ephemeral deletion on both pinned versions. Live transaction tests verify atomic success/rollback, independent read errors, and committed writes whose replies are dropped, followed by same-session resume without replay. Auxiliary tests verify session-scoped textual ephemeral prefixes, chroot, recursive counts, permissions and server identities. One-shot watch tests cover events, sharing/removal, chroot, re-registration and same-session restoration after a connection cut. Persistent/recursive watch tests cover repeated delivery, profile-specific removal and reconnect gaps. The fault, security and expiry
+- **Tests:** xUnit suites cover Apache Java fixtures for all implemented opcodes, transaction success/error shapes, every reply split and truncation, all UTF-16 path code units, chroot boundaries and supporting public contracts. The public-contract, protocol and dependency-injection suites build for both `net10.0` and `net11.0` and are run once per framework. A bounded scripted stream and loopback fake server exercise delayed delivery, partial writes, dropped replies and handshake exchanges. Virtual-time tests exercise session and request lifecycles. Loopback TLS tests check chain/name validation, certificate expiry and mutual authentication. The managed connection sample has passed digest auth, sync and acknowledged close on every node of both pinned versions. Live .NET tests cover CRUD, versions, null/empty and 1,000,000-byte data, create modes, chroot, ACL authorization and acknowledged-close ephemeral deletion on both pinned versions. Live transaction tests verify atomic success/rollback, independent read errors, and committed writes whose replies are dropped, followed by same-session resume without replay. Auxiliary tests verify session-scoped textual ephemeral prefixes, chroot, recursive counts, permissions and server identities. One-shot watch tests cover events, sharing/removal, chroot, re-registration and same-session restoration after a connection cut. Persistent/recursive watch tests cover repeated delivery, profile-specific removal and reconnect gaps. The fault, security and expiry
 matrices described below also passed in hosted
 [candidate run 44317716440](https://github.com/kidoz/zklink/actions/runs/44317716440).
 - **Build:** SDK 11.0.100 is pinned, with central dependency versions and lock files; core has no third-party runtime dependencies. Public API changes are checked against nullable baselines. The [build workflow](.github/workflows/build.yml) defines Linux/Windows/macOS checks and separate Gradle-based Apache Java verification. All four native targets passed [publish and secure live checks](docs/how-to/verify-native-aot.md#evidence-and-remaining-qualification), with retained execution artifacts.
@@ -55,9 +55,9 @@ Install [just](https://just.systems/) and .NET SDK **11.0.100** with the **.NET 
 | `just format` | Format C# and project XML with CSharpier |
 | `just format-check` | Check formatting without changing files |
 | `just check` | Check formatting and build |
-| `just test tests/ZkLink.Protocol.Tests` | Run the server-free protocol suite |
-| `just test tests/ZkLink.Tests` | Run the public model and failure-contract suite |
-| `just test tests/ZkLink.Extensions.DependencyInjection.Tests` | Run the server-free DI registration and host-lifetime suite |
+| `just test tests/ZkLink.Protocol.Tests [framework]` | Run the server-free protocol suite on `net10.0` (default) or `net11.0` |
+| `just test tests/ZkLink.Tests [framework]` | Run the public model and failure-contract suite on `net10.0` (default) or `net11.0` |
+| `just test tests/ZkLink.Extensions.DependencyInjection.Tests [framework]` | Run the server-free DI registration and host-lifetime suite on `net10.0` (default) or `net11.0` |
 | `just test tests/ZkLink.Analyzers.Tests` | Run the Roslyn diagnostic suite |
 | `bash dev/test-analyzers-package.sh` | Pack and verify the analyzer with a local consumer |
 | `just package-check` | Inspect the core package and symbols, then run installed-package examples on both server versions |

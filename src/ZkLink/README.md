@@ -1,7 +1,8 @@
 # ZkLink
 
 A managed asynchronous client for Apache ZooKeeper, for applications targeting .NET 10 or .NET 11.
-The core has no third-party runtime dependencies.
+The package provides `net10.0` and `net11.0` assemblies, and the core has no
+third-party runtime dependencies.
 
 ```sh
 dotnet add package ZkLink

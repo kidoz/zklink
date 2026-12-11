@@ -139,7 +139,8 @@ jobs:
           set -euo pipefail
           dotnet restore tests/ZkLink.Extensions.DependencyInjection.Tests --locked-mode
           dotnet restore tests/ZkLink.Analyzers.Tests --locked-mode
-          dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-restore
+          dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-restore --framework net10.0
+          dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-restore --framework net11.0
           dotnet test --project tests/ZkLink.Analyzers.Tests -c Release --no-restore
           dotnet pack src/ZkLink.Extensions.DependencyInjection -c Release --no-restore \
             -p:Version="${PACKAGE_VERSION}" -p:ContinuousIntegrationBuild=true -o artifacts/candidate

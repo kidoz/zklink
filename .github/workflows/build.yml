@@ -48,14 +48,19 @@ jobs:
         run: dotnet csharpier check .
       - name: Build and check public API
         run: dotnet build ZkLink.slnx -c Release --no-restore
-      - name: Test public contracts
-        run: dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore
-      - name: Test protocol
+      # One framework per step: dotnet test would otherwise run both frameworks concurrently.
+      - name: Test public contracts on .NET 10
+        run: dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore --framework net10.0
+      - name: Test public contracts on .NET 11
+        run: dotnet test --project tests/ZkLink.Tests -c Release --no-build --no-restore --framework net11.0
+      - name: Test protocol on .NET 10
         if: matrix.os != 'ubuntu-latest'
-        run: dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore
+        run: dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --framework net10.0
       - name: Test protocol with coverage
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --results-directory artifacts/coverage --coverage --coverage-output-format cobertura --coverage-output protocol.xml
+        run: dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --framework net10.0 --results-directory artifacts/coverage --coverage --coverage-output-format cobertura --coverage-output protocol.xml
+      - name: Test protocol on .NET 11
+        run: dotnet test --project tests/ZkLink.Protocol.Tests -c Release --no-build --no-restore --framework net11.0
       - name: Upload protocol coverage
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -63,8 +68,10 @@ jobs:
           name: protocol-coverage
           path: artifacts/coverage/**/protocol.xml
           if-no-files-found: error
-      - name: Test dependency injection
-        run: dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore
+      - name: Test dependency injection on .NET 10
+        run: dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore --framework net10.0
+      - name: Test dependency injection on .NET 11
+        run: dotnet test --project tests/ZkLink.Extensions.DependencyInjection.Tests -c Release --no-build --no-restore --framework net11.0
       - name: Test analyzers
         run: dotnet test --project tests/ZkLink.Analyzers.Tests -c Release --no-build --no-restore
       - name: Test fault proxy

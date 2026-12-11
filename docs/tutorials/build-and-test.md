@@ -64,6 +64,18 @@ checked-in Java fixtures and exercises fragmented frames, malformed input, and
 stream failures, virtual-time session recovery and cancellation, and loopback
 TLS/mTLS. It uses local fixtures and test doubles.
 
+## 6. Run a suite on .NET 11
+
+Both suites also build for .NET 11. Pass the framework explicitly:
+
+```sh
+just test tests/ZkLink.Protocol.Tests net11.0
+```
+
+Expect another successful summary. Run these suites once per framework, because
+`dotnet test` starts both frameworks at the same time and the macOS revocation
+tests can only use loopback port 8080.
+
 You have now built the library and exercised the behavior implemented in this
 checkout. For repeatable checks after a change, use
 [Run the development checks](../how-to/run-development-checks.md). To understand

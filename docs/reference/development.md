@@ -5,7 +5,7 @@
 | Setting | Value | Source |
 | --- | --- | --- |
 | SDK | 11.0.100 with the .NET 10 runtime also installed, SDK roll-forward disabled | [global.json](../../global.json) |
-| Target and language | `net10.0` libraries, `net10.0` and `net11.0` package verification, C# 14 | [Directory.Build.props](../../Directory.Build.props) |
+| Target and language | Libraries and their server-free suites build `net10.0` and `net11.0`; samples, benchmarks, the package inspector and live suites build `net10.0`; C# 14 | [Directory.Build.props](../../Directory.Build.props) |
 | Compiler policy | Nullable enabled; warnings as errors | [Directory.Build.props](../../Directory.Build.props) |
 | Formatter | CSharpier 1.3.0 | [Local tool manifest](../../dotnet-tools.json) |
 | Dependency versions | Central versions and per-project lock files | [Directory.Packages.props](../../Directory.Packages.props) |
@@ -36,7 +36,7 @@ notation; omit the brackets when invoking a command.
 | `just format` | Restore tools and format C# and project XML |
 | `just format-check` | Restore tools and check formatting |
 | `just check` | Check formatting and build; does not run tests |
-| `just test <project>` | Run a selected test project in Release mode |
+| `just test <project> [framework]` | Run a selected test project in Release mode on `net10.0` (default) or `net11.0` |
 | `bash dev/test-jute-oracle.sh` | Compare all implemented protocol/path fixtures using the Gradle wrapper; macOS/Linux, JDK 25, Python 3 |
 | `bash dev/test-analyzers-package.sh` | Pack the local analyzer and verify clean/intentional-diagnostic package consumers |
 | `just zk-check [version]` | Validate Compose configuration |
@@ -80,7 +80,10 @@ Definitions are in the [justfile](../../justfile).
 | [ZkLink.FaultTests](../../tests/ZkLink.FaultTests/ZkLink.FaultTests.csproj) | Real follower/leader/quorum stops, leader/follower peer isolation, one-way client traffic loss, watch pressure and seeded soak, session/watch recovery or local loss, no replay and cleanup | Owned labeled fixtures; use `just zk-follower-faults` or `just zk-leader-faults`; quorum cases use `just zk-quorum-faults`; one-way traffic loss uses `just zk-partition-faults`; peer isolation uses `just zk-peer-partition-faults`; watch pressure uses `just zk-watch-pressure-faults`; seeded soak uses `just zk-soak` |
 | [ZkLink.JavaOracle](../../tests/ZkLink.JavaOracle/README.md) | Optional Apache Java fixture generation and decoding of C# bytes | Gradle wrapper, JDK 25, Python 3, pinned .NET SDK, network access |
 
-The public-contract and protocol suites need neither a ZooKeeper installation
+The public-contract, protocol and dependency-injection suites build `net10.0`
+and `net11.0`. Run each of them once per framework with `--framework`: `dotnet test`
+starts both frameworks at the same time, and the macOS revocation tests can only
+use loopback port 8080. The public-contract and protocol suites need neither a ZooKeeper installation
 nor Java. The integration project requires live configuration and fails when it
 is absent. `just zk-operations-matrix` supplies isolated servers and verified
 version settings, excluding TTL fixture tests. `just zk-ttl-matrix` selects the
