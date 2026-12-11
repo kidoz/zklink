@@ -93,7 +93,7 @@ Install [just](https://just.systems/) and .NET SDK **11.0.100** with the **.NET 
 | `just zk-authentication` | Verify required digest authentication and explicit unsupported-SASL failure on both versions |
 | `just zk-session-expiry` | Verify server-confirmed session expiry, terminal watches and no session replacement or replay on both versions |
 
-CSharpier **1.3.0** is pinned in [dotnet-tools.json](dotnet-tools.json). The format shortcuts restore the local tool automatically. Direct equivalents are `dotnet tool restore`, `dotnet csharpier format .`, and `dotnet csharpier check .`.
+CSharpier **1.4.2** is pinned in [dotnet-tools.json](dotnet-tools.json). The format shortcuts restore the local tool automatically. Direct equivalents are `dotnet tool restore`, `dotnet csharpier format .`, and `dotnet csharpier check .`.
 
 The test runner is Microsoft.Testing.Platform: use `dotnet test --project tests/ZkLink.Protocol.Tests -c Release`. For reproducible dependency checks, run `dotnet restore ZkLink.slnx --locked-mode`. The optional [Apache Java reference utility](tests/ZkLink.JavaOracle/README.md) uses the pinned Gradle wrapper and a JDK; no global Gradle installation is required. Ordinary .NET tests use checked-in fixtures and require no Java or ZooKeeper installation.
 
