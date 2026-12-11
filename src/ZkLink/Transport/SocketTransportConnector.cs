@@ -271,7 +271,7 @@ internal sealed class SocketTransportConnector(IHostResolver resolver, SessionRa
             throw Failure(ZooKeeperTlsProviderFailureReason.AlreadyRunning);
         }
         // Bound outstanding application callbacks even when the provider ignores its token.
-        var pending = Task.Run(async () => await provider(token).ConfigureAwait(false), token);
+        var pending = Task.Run(() => InvokeProviderAsync(provider, token), token);
         bool detached = false;
         ZooKeeperTlsCredentials? snapshot;
         try
@@ -300,6 +300,35 @@ internal sealed class SocketTransportConnector(IHostResolver resolver, SessionRa
             }
         }
         return snapshot ?? throw Failure(ZooKeeperTlsProviderFailureReason.ReturnedNull);
+    }
+
+    private static async Task<ZooKeeperTlsCredentials> InvokeProviderAsync(
+        Func<CancellationToken, ValueTask<ZooKeeperTlsCredentials>> provider,
+        CancellationToken attempt
+    )
+    {
+        // Never run application callbacks on the session or deadline cancellation path.
+        using var cancellation = new CancellationTokenSource();
+        Task callbacks = Task.CompletedTask;
+        var registration = attempt.Register(() => callbacks = cancellation.CancelAsync());
+        try
+        {
+            return await provider(cancellation.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Wait for forwarding to finish before observing callbacks. The outer
+            // wait can detach, but the provider slot stays occupied through cleanup.
+            await registration.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await callbacks.ConfigureAwait(false);
+            }
+            catch (AggregateException)
+            {
+                // A provider cancellation handler must not expose application diagnostics.
+            }
+        }
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(

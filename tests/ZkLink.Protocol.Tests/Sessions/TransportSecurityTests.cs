@@ -238,6 +238,84 @@ public sealed class TransportSecurityTests
         );
     }
 
+    [Theory(Timeout = 10000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Acceptance", "T20")]
+    public async Task ThrowingProviderCancellationDoesNotEscapeTheAttempt(bool deadline)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<ZooKeeperTlsCredentials>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var time = new ManualTimeProvider();
+        var duration = TimeSpan.FromSeconds(1);
+        var random = new SessionRandom(new Random(1));
+        var options = new ZooKeeperClientOptions
+        {
+            ConnectionString = "zk.test",
+            InitialConnectTimeout = duration,
+            ConnectAttemptTimeout = duration,
+            Tls = ZooKeeperTlsOptions.RequiredWithProvider(attempt =>
+            {
+                attempt.Register(() =>
+                {
+                    canceled.TrySetResult();
+                    throw new InvalidOperationException("private provider diagnostics");
+                });
+                started.SetResult();
+                return new ValueTask<ZooKeeperTlsCredentials>(release.Task);
+            }),
+        };
+        var connection = ZooKeeperClient.ConnectCoreAsync(
+            ClientOptionsSnapshot.Capture(options),
+            time,
+            new SocketTransportConnector(Resolver(), random),
+            random,
+            caller.Token
+        );
+        try
+        {
+            await started.Task.WaitAsync(token).ConfigureAwait(true);
+            Exception failure;
+            if (deadline)
+            {
+                time.Advance(duration);
+                var error = await Assert
+                    .ThrowsAsync<ZooKeeperConnectionException>(() => connection)
+                    .ConfigureAwait(true);
+                Assert.Equal(ZooKeeperTlsFailureReason.ProviderFailed, error.TlsFailureReason);
+                Assert.Equal(
+                    ZooKeeperTlsProviderFailureReason.Canceled,
+                    error.ProviderFailureReason
+                );
+                failure = error;
+            }
+            else
+            {
+                await caller.CancelAsync().ConfigureAwait(true);
+                var error = await Assert
+                    .ThrowsAnyAsync<OperationCanceledException>(() => connection)
+                    .ConfigureAwait(true);
+                Assert.Equal(caller.Token, error.CancellationToken);
+                failure = error;
+            }
+            await canceled.Task.WaitAsync(token).ConfigureAwait(true);
+            Assert.DoesNotContain(
+                "private provider diagnostics",
+                failure.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        finally
+        {
+            release.TrySetCanceled(token);
+        }
+    }
+
     [Fact(Timeout = 10000)]
     public async Task CanceledCredentialWaitKeepsOneOutstandingProvider()
     {
