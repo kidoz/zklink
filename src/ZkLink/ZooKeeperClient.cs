@@ -90,8 +90,14 @@ public sealed partial class ZooKeeperClient : IAsyncDisposable
         {
             if (manager is not null)
             {
-                await manager.AbortInitialAsync().ConfigureAwait(false);
-                await manager.DisposeAsync().ConfigureAwait(false);
+                try
+                {
+                    await manager.AbortInitialAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    await manager.DisposeAsync().ConfigureAwait(false);
+                }
             }
             else if (!transferred)
             {
