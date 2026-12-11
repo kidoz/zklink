@@ -297,16 +297,18 @@ internal sealed partial class SessionManager
             // cannot fall between clearing the snapshot and becoming Connected.
             // Partial attempts must not advance the watermark of watches
             // whose reset batch has not yet been acknowledged.
-            _lastZxid = restoredZxid;
-            _watches.Restored();
-            _active = runtime;
-            PublishState(ZooKeeperSessionState.Connected);
+            // Gap delivery can still exhaust the budget. Readers take the same gate,
+            // so no gap is observable until this generation is ready.
             if (!_watches.Reconnected())
             {
                 FaultOverflow();
                 return false;
             }
+            _lastZxid = restoredZxid;
+            _watches.Restored();
+            _active = runtime;
             Scheduler.Attach(_generation, endpoint);
+            PublishState(ZooKeeperSessionState.Connected);
             _connectionReady.TrySetResult();
             _initialReady.TrySetResult();
         }

@@ -546,6 +546,7 @@ public sealed class PersistentWatchTests : IAsyncLifetime
     }
 
     [Fact(Timeout = TestTimeoutMilliseconds)]
+    [Trait("Acceptance", "T30")]
     public async Task GapPublicationOverflowRevokesReadinessAndCompletesStreamsWithFault()
     {
         var fixture = new SessionFixture();
@@ -573,11 +574,22 @@ public sealed class PersistentWatchTests : IAsyncLifetime
             .SyncAsync("/barrier", TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
         await SessionTestSupport.NextAsync(peer).ConfigureAwait(true);
-        using var second = new SessionPeer();
+        using var second = new SessionPeer { ReplyRestores = false };
         fixture.Connector.Add(second);
         peer.Drop();
+        await SessionTestSupport.NextAsync(second).ConfigureAwait(true);
+        var reset = await SessionTestSupport.NextAsync(second).ConfigureAwait(true);
+        var token = TestContext.Current.CancellationToken;
+        await using var states = client.SubscribeStateChanges();
+        await using var reader = states.ReadStatesAsync(token).GetAsyncEnumerator(token);
+        Assert.True(await reader.MoveNextAsync().ConfigureAwait(true));
+        Assert.Equal(ZooKeeperSessionState.Restoring, reader.Current.State);
+        second.Reply(reset);
         await SessionTestSupport.Bounded(client.Manager.Completion).ConfigureAwait(true);
         Assert.Equal(ZooKeeperSessionState.Faulted, client.Session.State);
+        await Assert
+            .ThrowsAsync<ZooKeeperEventOverflowException>(() => reader.MoveNextAsync().AsTask())
+            .ConfigureAwait(true);
         await Assert
             .ThrowsAsync<ZooKeeperEventOverflowException>(() =>
                 client.WaitForConnectionAsync(TestContext.Current.CancellationToken)
