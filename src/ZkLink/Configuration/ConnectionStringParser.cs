@@ -66,7 +66,7 @@ internal static class ConnectionStringParser
     {
         string host;
         string? port = null;
-        if (value.StartsWith('['))
+        if (value.AsSpan().StartsWith('['))
         {
             var close = value.IndexOf(']', StringComparison.Ordinal);
             if (close <= 1 || !value.AsSpan(1, close - 1).Contains(':'))
