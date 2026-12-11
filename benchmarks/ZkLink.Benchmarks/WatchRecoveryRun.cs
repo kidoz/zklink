@@ -94,8 +94,7 @@ internal sealed class WatchRecoveryRun
                 .ConfigureAwait(false);
             for (int index = 0; index < consumers.Count; index++)
             {
-                var receipt =
-                    receipts[index]
+                var receipt = receipts[index]
                     ?? throw new InvalidDataException("Persistent watch ended during recovery.");
                 Validate(
                     receipt,
@@ -153,8 +152,7 @@ internal sealed class WatchRecoveryRun
                 .ConfigureAwait(false);
             for (int index = 0; index < batch.Length; index++)
             {
-                var receipt =
-                    receipts[index]
+                var receipt = receipts[index]
                     ?? throw new InvalidDataException("Restored watch ended before invalidation.");
                 Validate(
                     receipt,

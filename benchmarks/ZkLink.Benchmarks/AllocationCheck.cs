@@ -13,11 +13,10 @@ internal static class AllocationCheck
 
     internal static async Task<int> RunAsync(string output)
     {
-        var budgets =
-            JsonSerializer.Deserialize<Dictionary<string, double>>(
-                await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, BudgetFile))
-                    .ConfigureAwait(true)
-            ) ?? throw new InvalidDataException("Missing allocation budgets.");
+        var budgets = JsonSerializer.Deserialize<Dictionary<string, double>>(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, BudgetFile))
+                .ConfigureAwait(true)
+        ) ?? throw new InvalidDataException("Missing allocation budgets.");
         var rows = new List<AllocationResult>();
         foreach (var name in Enum.GetValues<CodecCase>())
         {

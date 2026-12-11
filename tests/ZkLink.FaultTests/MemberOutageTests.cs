@@ -428,17 +428,14 @@ public sealed class MemberOutageTests : IAsyncLifetime
                 .WaitForAsync(static activity => activity.Name == "zklink.close", token)
                 .ConfigureAwait(true);
             capture.Collect();
-            Assert.Contains(
-                capture.Activities,
-                static activity =>
-                    activity.Tags.Any(static tag =>
-                        tag.Key == "outcome" && Equals(tag.Value, "Unknown")
-                    )
+            Assert.Contains(capture.Activities, static activity =>
+                activity.Tags.Any(static tag =>
+                    tag.Key == "outcome" && Equals(tag.Value, "Unknown")
+                )
             );
             Assert.True(capture.Value("zklink.reconnect.attempts") >= 1);
-            Assert.Contains(
-                capture.Histograms,
-                static value => value.Name == "zklink.session.disconnected.duration"
+            Assert.Contains(capture.Histograms, static value =>
+                value.Name == "zklink.session.disconnected.duration"
             );
             capture.AssertRedacted(_fixture.Root);
             foreach (var activity in capture.Activities)

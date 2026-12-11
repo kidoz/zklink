@@ -153,9 +153,8 @@ public sealed class SessionExpiryTests : IAsyncLifetime
                 var children = await _fixture
                     .Client.GetChildrenAsync(_fixture.Root, token)
                     .ConfigureAwait(true);
-                Assert.Single(
-                    children.Children,
-                    child => child.StartsWith(AttemptPrefix, StringComparison.Ordinal)
+                Assert.Single(children.Children, child =>
+                    child.StartsWith(AttemptPrefix, StringComparison.Ordinal)
                 );
                 Assert.Null(await _fixture.Client.ExistsAsync(lease, token).ConfigureAwait(true));
                 Assert.Equal(ZooKeeperSessionState.Expired, owner.Session.State);

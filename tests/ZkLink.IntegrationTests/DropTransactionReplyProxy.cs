@@ -80,8 +80,7 @@ internal sealed class DropTransactionReplyProxy : IAsyncDisposable
                 if (opcode == 14)
                     Interlocked.Increment(ref _forwardedTransactions);
                 await upstream.WriteAsync(request, token).ConfigureAwait(false);
-                response =
-                    await ReadFrameAsync(upstream, token).ConfigureAwait(false)
+                response = await ReadFrameAsync(upstream, token).ConfigureAwait(false)
                     ?? throw new EndOfStreamException("Upstream omitted a test response.");
                 if (opcode == 14 && !_dropped.Task.IsCompleted)
                 {

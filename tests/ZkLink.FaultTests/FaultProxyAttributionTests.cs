@@ -105,9 +105,8 @@ public sealed class FaultProxyAttributionTests
                             if (LoopbackPeerAttribution.Supported)
                             {
                                 Assert.Equal(PeerAttributionStatus.Found, attribution.Status);
-                                Assert.Contains(
-                                    attribution.Processes,
-                                    process => process.Id == Environment.ProcessId
+                                Assert.Contains(attribution.Processes, process =>
+                                    process.Id == Environment.ProcessId
                                 );
                             }
                             else
@@ -124,19 +123,16 @@ public sealed class FaultProxyAttributionTests
                                     .ConfigureAwait(true)
                             );
                             Assert.False(proxy.RestoreHeld.IsCompleted);
-                            var accepted = Assert.Single(
-                                proxy.ConnectionSnapshot().Events,
-                                item => item.Kind == ProxyConnectionEventKind.Accepted
+                            var accepted = Assert.Single(proxy.ConnectionSnapshot().Events, item =>
+                                item.Kind == ProxyConnectionEventKind.Accepted
                             );
                             Assert.Equal(peerPort, accepted.Connection?.PeerPort);
                             Assert.Equal(endpoint.Port, proxy.ConnectionSnapshot().ListenerPort);
                             Assert.Equal(
                                 identity,
                                 Assert
-                                    .Single(
-                                        proxy.ConnectionSnapshot().Events,
-                                        item =>
-                                            item.Kind == ProxyConnectionEventKind.UpstreamConnected
+                                    .Single(proxy.ConnectionSnapshot().Events, item =>
+                                        item.Kind == ProxyConnectionEventKind.UpstreamConnected
                                     )
                                     .Connection
                             );

@@ -37,7 +37,7 @@ The resolved dependency graphs and integrity hashes are in the project `packages
 | Pragmastat | 3.2.4 | Transitive benchmark tooling | MIT |
 | System.CodeDom, System.Management | 9.0.5 | Transitive benchmark tooling | MIT |
 | System.Reflection.TypeExtensions | 4.7.0 | Transitive benchmark tooling | MIT |
-| CSharpier | 1.3.0 | Local formatting tool | MIT |
+| CSharpier | 1.4.2 | Local formatting tool | MIT |
 | Microsoft.DotNet.ILCompiler, runtime-specific compiler and Microsoft.NETCore.App.Runtime.NativeAOT packs | Selected by the pinned SDK at publish time; no tracked lock file | Native test consumers and their SDK-selected compiler/runtime only | MIT; upstream third-party notices retained with native artifacts |
 | NSubstitute | 6.2.0 | Test only | BSD-3-Clause |
 | Castle.Core | 5.1.1 | Transitive test only | Apache-2.0 |

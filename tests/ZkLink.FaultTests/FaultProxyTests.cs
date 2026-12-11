@@ -82,16 +82,13 @@ public sealed class FaultProxyTests
         Assert.Empty(empty.Events);
         Assert.Equal(FaultProxy.MaximumConnectionEvents, snapshot.Events.Count);
         Assert.Equal(1, snapshot.DroppedEvents);
-        Assert.All(
-            snapshot.Events,
-            item =>
-            {
-                Assert.InRange(item.ObservedAtUtc, before, DateTimeOffset.UtcNow);
-                Assert.Equal(ProxyConnectionEventKind.ReadyCheckpoint, item.Kind);
-                Assert.Null(item.SocketError);
-                Assert.Null(item.Incoming);
-            }
-        );
+        Assert.All(snapshot.Events, item =>
+        {
+            Assert.InRange(item.ObservedAtUtc, before, DateTimeOffset.UtcNow);
+            Assert.Equal(ProxyConnectionEventKind.ReadyCheckpoint, item.Kind);
+            Assert.Null(item.SocketError);
+            Assert.Null(item.Incoming);
+        });
     }
 
     [Fact(Timeout = TestTimeoutMilliseconds)]
@@ -248,9 +245,8 @@ public sealed class FaultProxyTests
             if (LoopbackPeerAttribution.Supported)
             {
                 Assert.Equal(PeerAttributionStatus.Found, attribution.Status);
-                Assert.Contains(
-                    attribution.Processes,
-                    process => process.Id == Environment.ProcessId
+                Assert.Contains(attribution.Processes, process =>
+                    process.Id == Environment.ProcessId
                 );
             }
             else

@@ -218,11 +218,11 @@ public sealed partial class ZooKeeperClient
             SubmitNode(
                 new SetAclRequest(
                     path,
-                    Snapshot.Map(
-                        acl,
-                        _session.MaxInputElements,
-                        static entry => new WireAcl((int)entry.Permissions, entry.Scheme, entry.Id)
-                    ),
+                    Snapshot.Map(acl, _session.MaxInputElements, static entry => new WireAcl(
+                        (int)entry.Permissions,
+                        entry.Scheme,
+                        entry.Id
+                    )),
                     aclVersion.Value
                 ),
                 ZooKeeperOperation.SetAcl,

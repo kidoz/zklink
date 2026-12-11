@@ -322,9 +322,8 @@ public sealed class PersistentWatchTests : IAsyncLifetime
             await SessionTestSupport.NextAsync(peer).ConfigureAwait(true),
             await SessionTestSupport.NextAsync(peer).ConfigureAwait(true),
         };
-        var cleanup = Assert.Single(
-            following,
-            request => request.Opcode == (int)ZooKeeperOperation.RemoveWatches
+        var cleanup = Assert.Single(following, request =>
+            request.Opcode == (int)ZooKeeperOperation.RemoveWatches
         );
         AssertWatchRequest(cleanup, ZooKeeperOperation.RemoveWatches, "/app/node", removalCategory);
         Assert.Single(following, request => request.Opcode == (int)ZooKeeperOperation.Sync);

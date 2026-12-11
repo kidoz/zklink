@@ -34,9 +34,8 @@ public sealed class ServiceCollectionTests
         );
 
         Assert.Contains("already registered", error.Message, StringComparison.Ordinal);
-        Assert.Single(
-            services,
-            descriptor => descriptor.ServiceType == typeof(ZkLinkConnectionHost)
+        Assert.Single(services, descriptor =>
+            descriptor.ServiceType == typeof(ZkLinkConnectionHost)
         );
         Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IHostedService));
     }

@@ -249,8 +249,7 @@ public sealed class RevocationTests
         new()
         {
             ConnectionString = $"127.0.0.1:{port}",
-            Tls =
-                tls
+            Tls = tls
                 ?? ZooKeeperTlsOptions.Required(
                     trustRoots: [authority.Root],
                     serverName: authority.ServerName

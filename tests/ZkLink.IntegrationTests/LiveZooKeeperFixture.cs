@@ -29,8 +29,7 @@ internal sealed class LiveZooKeeperFixture(
 
     public async ValueTask InitializeAsync()
     {
-        _connection =
-            connectionString
+        _connection = connectionString
             ?? Environment.GetEnvironmentVariable("ZKLINK_TEST_CONNECTION_STRING")
             ?? throw new InvalidOperationException(
                 "Run just zk-operations-matrix to supply the required isolated live ensemble."

@@ -20,8 +20,7 @@ public sealed class ObserverEndpointTests : IAsyncLifetime
         );
         bounded.CancelAfter(Guard);
         var token = bounded.Token;
-        string endpoint =
-            Environment.GetEnvironmentVariable("ZKLINK_TEST_OBSERVER_ENDPOINT")
+        string endpoint = Environment.GetEnvironmentVariable("ZKLINK_TEST_OBSERVER_ENDPOINT")
             ?? throw new InvalidOperationException("The owned observer fixture is required.");
         var proxy = new WatchReconnectProxy(endpoint, inspectFrames: false, token);
         await using var proxyLifetime = proxy.ConfigureAwait(true);

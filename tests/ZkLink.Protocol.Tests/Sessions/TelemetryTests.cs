@@ -57,8 +57,7 @@ public sealed class TelemetryTests
             start.ArgumentList.Add("-method");
             start.ArgumentList.Add("*StartupPublicationCallbacksCannotBlockOrPoisonDriver");
             start.Environment[ChildFlag] = "1";
-            using var child =
-                Process.Start(start)
+            using var child = Process.Start(start)
                 ?? throw new InvalidOperationException(
                     "Could not start the isolated telemetry check."
                 );
@@ -280,23 +279,19 @@ public sealed class TelemetryTests
                 )
                 .Sum(static pair => pair.Value)
         );
-        var operation = Assert.Single(
-            capture.Activities,
-            activity =>
-                activity.Name == "zklink.operation"
-                && activity.Duration == (timedOut ? options.Settings.OperationTimeout : Elapsed)
+        var operation = Assert.Single(capture.Activities, activity =>
+            activity.Name == "zklink.operation"
+            && activity.Duration == (timedOut ? options.Settings.OperationTimeout : Elapsed)
         );
-        Assert.Contains(
-            operation.Tags,
-            tag =>
-                tag.Key == "outcome"
-                && Equals(
-                    tag.Value,
-                    retained ? "Unknown"
-                        : completion == CompletionCase.Rejected ? "Rejected"
-                        : completion == CompletionCase.Success ? "Success"
-                        : "NotSent"
-                )
+        Assert.Contains(operation.Tags, tag =>
+            tag.Key == "outcome"
+            && Equals(
+                tag.Value,
+                retained ? "Unknown"
+                    : completion == CompletionCase.Rejected ? "Rejected"
+                    : completion == CompletionCase.Success ? "Success"
+                    : "NotSent"
+            )
         );
         capture.AssertRedacted(SecretPath, SecretData, "private-endpoint-marker");
     }
@@ -376,15 +371,11 @@ public sealed class TelemetryTests
         capture.Collect();
         Assert.Equal(before + 1, capture.Value(counter));
         Assert.Equal(cancelAfterSend, batch.IsCanceled);
-        var completion = Assert.Single(
-            capture.Activities,
-            activity =>
-                activity.Tags.Any(tag => tag.Key == "operation" && Equals(tag.Value, "MultiRead"))
+        var completion = Assert.Single(capture.Activities, activity =>
+            activity.Tags.Any(tag => tag.Key == "operation" && Equals(tag.Value, "MultiRead"))
         );
-        Assert.Contains(
-            completion.Tags,
-            tag =>
-                tag.Key == "error" && Equals(tag.Value, cancelAfterSend ? "Cancelled" : "Protocol")
+        Assert.Contains(completion.Tags, tag =>
+            tag.Key == "error" && Equals(tag.Value, cancelAfterSend ? "Cancelled" : "Protocol")
         );
         capture.AssertRedacted(SecretPath);
     }
@@ -621,10 +612,8 @@ public sealed class TelemetryTests
         await capture
             .WaitForAsync(activity => activity.Name == "zklink.transport.connect", token)
             .ConfigureAwait(true);
-        Assert.Single(
-            capture.Activities,
-            activity =>
-                activity.Name == "zklink.transport.connect" && HasTag(activity, "error", "Tls")
+        Assert.Single(capture.Activities, activity =>
+            activity.Name == "zklink.transport.connect" && HasTag(activity, "error", "Tls")
         );
     }
 
@@ -658,10 +647,8 @@ public sealed class TelemetryTests
                 token
             )
             .ConfigureAwait(true);
-        var activity = Assert.Single(
-            capture.Activities,
-            activity =>
-                activity.Name == "zklink.operation" && HasTag(activity, "outcome", "Rejected")
+        var activity = Assert.Single(capture.Activities, activity =>
+            activity.Name == "zklink.operation" && HasTag(activity, "outcome", "Rejected")
         );
         Assert.True(HasTag(activity, "operation", "GetData"));
         Assert.True(HasTag(activity, "error", "Server"));
@@ -845,9 +832,8 @@ public sealed class TelemetryTests
             .FlushAsync(TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
         capture.Collect();
-        var connect = Assert.Single(
-            capture.Activities,
-            static activity => activity.Name == "zklink.connect"
+        var connect = Assert.Single(capture.Activities, static activity =>
+            activity.Name == "zklink.connect"
         );
         Assert.InRange(connect.Duration, TimeSpan.Zero, TimeSpan.FromTicks(1));
         Assert.Equal(parent.TraceId, connect.TraceId);
@@ -865,20 +851,15 @@ public sealed class TelemetryTests
             2,
             capture.Activities.Count(static activity => activity.Name == "zklink.restore")
         );
-        Assert.Contains(
-            capture.Histograms,
-            value =>
-                value.Name == "zklink.heartbeat.roundtrip" && value.Value == Elapsed.TotalSeconds
+        Assert.Contains(capture.Histograms, value =>
+            value.Name == "zklink.heartbeat.roundtrip" && value.Value == Elapsed.TotalSeconds
         );
-        Assert.Contains(
-            capture.Histograms,
-            value =>
-                value.Name == "zklink.session.disconnected.duration"
-                && value.Value == Elapsed.TotalSeconds
+        Assert.Contains(capture.Histograms, value =>
+            value.Name == "zklink.session.disconnected.duration"
+            && value.Value == Elapsed.TotalSeconds
         );
-        Assert.Contains(
-            capture.Histograms,
-            static value => value.Name == "zklink.session.negotiated_timeout" && value.Value == 3
+        Assert.Contains(capture.Histograms, static value =>
+            value.Name == "zklink.session.negotiated_timeout" && value.Value == 3
         );
         Assert.Equal(0, capture.Value("zklink.sessions.disconnected"));
         Assert.Equal(0, capture.Value("zklink.watches.active"));
@@ -980,20 +961,13 @@ public sealed class TelemetryTests
             .ConfigureAwait(true);
         capture.Collect();
         Assert.Equal(4, capture.Activities.Count);
-        Assert.All(
-            capture.Activities,
-            static activity =>
-                Assert.Contains(
-                    activity.Tags,
-                    static tag => tag.Key == "outcome" && Equals(tag.Value, "NotSent")
-                )
+        Assert.All(capture.Activities, static activity =>
+            Assert.Contains(activity.Tags, static tag =>
+                tag.Key == "outcome" && Equals(tag.Value, "NotSent")
+            )
         );
-        Assert.Contains(
-            capture.Activities,
-            static activity =>
-                activity.Tags.Any(static tag =>
-                    tag.Key == "error" && Equals(tag.Value, "Backpressure")
-                )
+        Assert.Contains(capture.Activities, static activity =>
+            activity.Tags.Any(static tag => tag.Key == "error" && Equals(tag.Value, "Backpressure"))
         );
         Assert.Equal(0, capture.Value("zklink.requests.bytes"));
         Assert.Equal(0, capture.Value("zklink.requests.outstanding"));
@@ -1026,18 +1000,14 @@ public sealed class TelemetryTests
         await ZooKeeperTelemetry
             .FlushAsync(TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
-        Assert.Contains(
-            capture.Activities,
-            static activity =>
-                activity.Name == "zklink.connect" && activity.Status == ActivityStatusCode.Error
+        Assert.Contains(capture.Activities, static activity =>
+            activity.Name == "zklink.connect" && activity.Status == ActivityStatusCode.Error
         );
-        var auth = Assert.Single(
-            capture.Activities,
-            static activity => activity.Name == "zklink.authenticate"
+        var auth = Assert.Single(capture.Activities, static activity =>
+            activity.Name == "zklink.authenticate"
         );
-        Assert.Contains(
-            auth.Tags,
-            static tag => tag.Key == "outcome" && Equals(tag.Value, "Failed")
+        Assert.Contains(auth.Tags, static tag =>
+            tag.Key == "outcome" && Equals(tag.Value, "Failed")
         );
         Assert.True(HasTag(auth, "error", "Server"));
         var acknowledgment = Assert.Single(buffers, buffer => buffer.Length == 16);
@@ -1076,14 +1046,12 @@ public sealed class TelemetryTests
         await ZooKeeperTelemetry
             .FlushAsync(TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
-        var close = Assert.Single(
-            capture.Activities,
-            static activity => activity.Name == "zklink.close"
+        var close = Assert.Single(capture.Activities, static activity =>
+            activity.Name == "zklink.close"
         );
         Assert.Equal(ActivityStatusCode.Error, close.Status);
-        Assert.Contains(
-            close.Tags,
-            static tag => tag.Key == "outcome" && Equals(tag.Value, "Unknown")
+        Assert.Contains(close.Tags, static tag =>
+            tag.Key == "outcome" && Equals(tag.Value, "Unknown")
         );
     }
 

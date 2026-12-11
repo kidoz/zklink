@@ -833,8 +833,7 @@ public sealed class TransportSecurityTests
         resumed?.TrySetResult();
         while (true)
         {
-            var packet =
-                await reader.ReadAsync(token).ConfigureAwait(false)
+            var packet = await reader.ReadAsync(token).ConfigureAwait(false)
                 ?? throw new EndOfStreamException();
             var input = new JuteReader(packet, limits);
             var header = input.ReadRequestHeader();

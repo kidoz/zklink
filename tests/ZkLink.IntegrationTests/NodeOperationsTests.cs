@@ -234,9 +234,8 @@ public sealed class NodeOperationsTests : IAsyncLifetime
         {
             Assert.StartsWith(prefix, result.Path, StringComparison.Ordinal);
             Assert.Equal(10, result.Path.Length - prefix.Length);
-            Assert.All(
-                result.Path[prefix.Length..],
-                character => Assert.InRange(character, '0', '9')
+            Assert.All(result.Path[prefix.Length..], character =>
+                Assert.InRange(character, '0', '9')
             );
         }
         else

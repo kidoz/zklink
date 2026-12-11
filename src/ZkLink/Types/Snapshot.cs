@@ -68,8 +68,7 @@ internal static class Snapshot
         var copy = new T[count];
         for (var i = 0; i < count; i++)
         {
-            copy[i] =
-                source[i]
+            copy[i] = source[i]
                 ?? throw new ArgumentException(
                     "Collection entries cannot be null.",
                     nameof(source)

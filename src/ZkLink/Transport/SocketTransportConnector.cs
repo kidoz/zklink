@@ -157,8 +157,9 @@ internal sealed class SocketTransportConnector(IHostResolver resolver, SessionRa
             }
             catch (AuthenticationException)
             {
-                tlsFailure =
-                    certificateFailure ?? tlsFailure ?? ZooKeeperTlsFailureReason.HandshakeFailed;
+                tlsFailure = certificateFailure
+                    ?? tlsFailure
+                    ?? ZooKeeperTlsFailureReason.HandshakeFailed;
             }
             catch (SocketException error)
             {
@@ -168,8 +169,7 @@ internal sealed class SocketTransportConnector(IHostResolver resolver, SessionRa
             {
                 if (options.Settings.Tls.Enabled)
                 {
-                    tlsFailure =
-                        certificateFailure
+                    tlsFailure = certificateFailure
                         ?? tlsFailure
                         ?? ZooKeeperTlsFailureReason.HandshakeFailed;
                 }

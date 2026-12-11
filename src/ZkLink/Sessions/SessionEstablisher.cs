@@ -53,8 +53,7 @@ internal sealed class SessionEstablisher(
         {
             CryptographicOperations.ZeroMemory(packet);
         }
-        var response =
-            await transport.Reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+        var response = await transport.Reader.ReadAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new EndOfStreamException();
         TimeSpan negotiated;
         try
@@ -145,8 +144,9 @@ internal sealed class SessionEstablisher(
                 }
                 while (true)
                 {
-                    var reply =
-                        await transport.Reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+                    var reply = await transport
+                        .Reader.ReadAsync(cancellationToken)
+                        .ConfigureAwait(false)
                         ?? throw new EndOfStreamException();
                     try
                     {
@@ -223,8 +223,7 @@ internal sealed class SessionEstablisher(
             }
             while (true)
             {
-                var packet =
-                    await transport.Reader.ReadAsync(token).ConfigureAwait(false)
+                var packet = await transport.Reader.ReadAsync(token).ConfigureAwait(false)
                     ?? throw new EndOfStreamException();
                 try
                 {

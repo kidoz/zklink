@@ -55,10 +55,8 @@ public sealed class SecurityRejectionTests : IAsyncLifetime
                 TestContext.Current.CancellationToken
             )
             .ConfigureAwait(true);
-        Assert.Contains(
-            capture.Activities,
-            static activity =>
-                activity.Tags.Any(static tag => tag.Key == "error" && Equals(tag.Value, "Tls"))
+        Assert.Contains(capture.Activities, static activity =>
+            activity.Tags.Any(static tag => tag.Key == "error" && Equals(tag.Value, "Tls"))
         );
         capture.AssertRedacted(_fixture.Root, endpoint);
         await _fixture

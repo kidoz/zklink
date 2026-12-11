@@ -65,8 +65,7 @@ internal sealed class WatchFanoutInterval(bool record)
                         .ConfigureAwait(false);
                     for (int index = 0; index < consumers.Count; index++)
                     {
-                        var receipt =
-                            receipts[index]
+                        var receipt = receipts[index]
                             ?? throw new InvalidDataException("Watch ended during mutation.");
                         var watch = consumers[index].Watch;
                         var value = receipt.Event;

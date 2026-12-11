@@ -51,8 +51,7 @@ Console.WriteLine("Release package identities and DI registration: PASS");
 
 static void CheckAssembly(Type type, string variable)
 {
-    string expected =
-        Environment.GetEnvironmentVariable(variable)
+    string expected = Environment.GetEnvironmentVariable(variable)
         ?? throw new InvalidOperationException("Missing expected package assembly hash.");
     string actual = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(type.Assembly.Location)));
     if (actual != expected)

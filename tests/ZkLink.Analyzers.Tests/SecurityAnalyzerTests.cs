@@ -34,18 +34,13 @@ public sealed class SecurityAnalyzerTests
 
         Assert.Equal(3, diagnostics.Length);
         Assert.All(diagnostics, diagnostic => Assert.Equal("ZKL0001", diagnostic.Id));
-        Assert.All(
-            diagnostics,
-            diagnostic =>
-            {
-                var message = diagnostic.GetMessage(
-                    System.Globalization.CultureInfo.InvariantCulture
-                );
-                Assert.DoesNotContain("inline-secret", message, StringComparison.Ordinal);
-                Assert.DoesNotContain("constant-secret", message, StringComparison.Ordinal);
-                Assert.DoesNotContain("named-secret", message, StringComparison.Ordinal);
-            }
-        );
+        Assert.All(diagnostics, diagnostic =>
+        {
+            var message = diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.DoesNotContain("inline-secret", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("constant-secret", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("named-secret", message, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

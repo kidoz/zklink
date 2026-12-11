@@ -19,10 +19,8 @@ public sealed partial class ZooKeeperClient
             _session.Submit(
                 new MultiRequest(
                     false,
-                    Snapshot.Map(
-                        operations,
-                        _session.MaxInputElements,
-                        op => ValidateCreateFeatures(op.Request)
+                    Snapshot.Map(operations, _session.MaxInputElements, op =>
+                        ValidateCreateFeatures(op.Request)
                     )
                 ),
                 new ZooKeeperRequestInfo(ZooKeeperOperation.Multi),

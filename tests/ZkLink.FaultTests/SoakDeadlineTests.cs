@@ -30,8 +30,7 @@ public sealed class SoakDeadlineTests : IAsyncLifetime
     )
     {
         var token = TestContext.Current.CancellationToken;
-        string endpoint =
-            Environment.GetEnvironmentVariable("ZKLINK_FAULT_ENDPOINT")
+        string endpoint = Environment.GetEnvironmentVariable("ZKLINK_FAULT_ENDPOINT")
             ?? throw new InvalidOperationException("The owned soak forwarding target is required.");
         var sockets = new SoakSocketScope();
         var proxy = new FaultProxy(endpoint, holdRestore: false, token, sockets);

@@ -130,9 +130,8 @@ public sealed class SoakSocketOwnershipTests
         await Task.WhenAll(proxy.StopForwardingAsync().AsTask(), proxy.DisposeAsync().AsTask())
             .ConfigureAwait(true);
         await proxy.DisposeAsync().ConfigureAwait(true);
-        Assert.Single(
-            proxy.ConnectionSnapshot().Events,
-            item => item.Kind == ProxyConnectionEventKind.StopRequested
+        Assert.Single(proxy.ConnectionSnapshot().Events, item =>
+            item.Kind == ProxyConnectionEventKind.StopRequested
         );
         await SoakMetrics.PortsClosedAsync(sockets, token).ConfigureAwait(true);
         using var replacement = new TcpListener(endpoint);

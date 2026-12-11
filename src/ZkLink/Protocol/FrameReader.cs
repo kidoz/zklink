@@ -7,8 +7,8 @@ namespace ZkLink.Protocol;
 internal sealed class FrameReader(Stream stream, ProtocolLimits limits)
 {
     private readonly Stream _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-    private readonly ProtocolLimits _limits =
-        limits ?? throw new ArgumentNullException(nameof(limits));
+    private readonly ProtocolLimits _limits = limits
+        ?? throw new ArgumentNullException(nameof(limits));
     private readonly byte[] _prefix = new byte[sizeof(int)];
 
     internal async Task<byte[]?> ReadAsync(CancellationToken cancellationToken = default)

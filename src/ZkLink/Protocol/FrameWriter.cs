@@ -6,8 +6,8 @@ namespace ZkLink.Protocol;
 internal sealed class FrameWriter(Stream stream, ProtocolLimits limits)
 {
     private readonly Stream _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-    private readonly ProtocolLimits _limits =
-        limits ?? throw new ArgumentNullException(nameof(limits));
+    private readonly ProtocolLimits _limits = limits
+        ?? throw new ArgumentNullException(nameof(limits));
 
     internal static byte[] AllocateFrame(int payloadLength, ProtocolLimits limits)
     {

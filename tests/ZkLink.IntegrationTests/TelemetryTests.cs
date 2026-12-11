@@ -129,25 +129,21 @@ public sealed class TelemetryTests : IAsyncLifetime
             )
             .ConfigureAwait(true);
         capture.Collect();
-        Assert.Contains(
-            capture.Activities,
-            static activity => activity.Name == "zklink.authenticate"
+        Assert.Contains(capture.Activities, static activity =>
+            activity.Name == "zklink.authenticate"
         );
         Assert.True(
             capture.Activities.Count(static activity => activity.Name == "zklink.restore") >= 2
         );
-        Assert.Contains(
-            capture.Activities,
-            static activity =>
-                activity.Name == "zklink.operation"
-                && activity.Tags.Any(static tag =>
-                    tag.Key == "outcome" && Equals(tag.Value, "Rejected")
-                )
+        Assert.Contains(capture.Activities, static activity =>
+            activity.Name == "zklink.operation"
+            && activity.Tags.Any(static tag =>
+                tag.Key == "outcome" && Equals(tag.Value, "Rejected")
+            )
         );
         Assert.True(capture.Value("zklink.reconnect.attempts") >= 1);
-        Assert.Contains(
-            capture.Histograms,
-            static value => value.Name == "zklink.session.disconnected.duration"
+        Assert.Contains(capture.Histograms, static value =>
+            value.Name == "zklink.session.disconnected.duration"
         );
         capture.AssertRedacted(SecretMarker, path);
     }

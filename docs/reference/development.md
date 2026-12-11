@@ -7,7 +7,7 @@
 | SDK | 11.0.100 with the .NET 10 runtime also installed, SDK roll-forward disabled | [global.json](../../global.json) |
 | Target and language | Libraries and their server-free suites build `net10.0` and `net11.0`; samples, benchmarks, the package inspector and live suites build `net10.0`; C# 14 | [Directory.Build.props](../../Directory.Build.props) |
 | Compiler policy | Nullable enabled; warnings as errors | [Directory.Build.props](../../Directory.Build.props) |
-| Formatter | CSharpier 1.3.0 | [Local tool manifest](../../dotnet-tools.json) |
+| Formatter | CSharpier 1.4.2 | [Local tool manifest](../../dotnet-tools.json) |
 | Dependency versions | Central versions and per-project lock files | [Directory.Packages.props](../../Directory.Packages.props) |
 | Test runner | Microsoft.Testing.Platform | [global.json](../../global.json) |
 | Test stack | xUnit v3 and NSubstitute | [Directory.Packages.props](../../Directory.Packages.props) |

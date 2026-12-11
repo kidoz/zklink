@@ -41,18 +41,15 @@ public sealed class SoakSocketSnapshotTests
         sockets.TrackListener(listener.Server);
         sockets.TrackConnection(client.Client);
         var snapshot = SoakSocketSnapshot.Capture(sockets.Seal());
-        Assert.DoesNotContain(
-            snapshot.Matches,
-            row => row.LocalPort == other || row.RemotePort == other
+        Assert.DoesNotContain(snapshot.Matches, row =>
+            row.LocalPort == other || row.RemotePort == other
         );
-        var connection = Assert.Single(
-            snapshot.Matches,
-            row => row.LocalPort == local && row.RemotePort == target
+        var connection = Assert.Single(snapshot.Matches, row =>
+            row.LocalPort == local && row.RemotePort == target
         );
         Assert.Equal(TcpState.Established, connection.State);
-        Assert.Contains(
-            snapshot.Matches,
-            row => row.LocalPort == target && row.State == TcpState.Listen
+        Assert.Contains(snapshot.Matches, row =>
+            row.LocalPort == target && row.State == TcpState.Listen
         );
         if (OperatingSystem.IsLinux())
         {

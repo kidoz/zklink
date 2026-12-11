@@ -191,9 +191,8 @@ public sealed class AuxiliaryOperationsTests : IAsyncLifetime
         IReadOnlyList<ZooKeeperClientIdentity> identities = await Client
             .WhoAmIAsync(TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
-        ZooKeeperClientIdentity digest = Assert.Single(
-            identities,
-            value => value.Scheme == "digest"
+        ZooKeeperClientIdentity digest = Assert.Single(identities, value =>
+            value.Scheme == "digest"
         );
         Assert.Equal(_fixture.User, digest.User);
         Assert.DoesNotContain(_fixture.User, digest.ToString(), StringComparison.Ordinal);
@@ -206,9 +205,8 @@ public sealed class AuxiliaryOperationsTests : IAsyncLifetime
             .WhoAmIAsync(TestContext.Current.CancellationToken)
             .ConfigureAwait(true);
         Assert.DoesNotContain(anonymousIdentities, value => value.Scheme == "digest");
-        Assert.Contains(
-            anonymousIdentities,
-            value => value.Scheme == "ip" && value.User.Length > 0
+        Assert.Contains(anonymousIdentities, value =>
+            value.Scheme == "ip" && value.User.Length > 0
         );
         var scoped = await _fixture.ConnectAsync(chroot: Root).ConfigureAwait(true);
         await using var scopedLifetime = scoped.ConfigureAwait(true);

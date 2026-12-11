@@ -41,19 +41,12 @@ public sealed class SecurityHandshakeTraceTests
             Assert.Equal(actor, events.Count(item => item.Event == SecurityHandshakeEvent.Failed));
             Assert.All(events, item => Assert.Equal(SecurityProbeUse.Rejection, item.Use));
         }
-        Assert.All(
-            snapshot.Events,
-            item =>
-            {
-                Assert.DoesNotContain(SecretHost, item.ToJson(), StringComparison.Ordinal);
-                Assert.DoesNotContain(
-                    "certificate",
-                    item.ToJson(),
-                    StringComparison.OrdinalIgnoreCase
-                );
-                Assert.DoesNotContain("PRIVATE KEY", item.ToJson(), StringComparison.Ordinal);
-            }
-        );
+        Assert.All(snapshot.Events, item =>
+        {
+            Assert.DoesNotContain(SecretHost, item.ToJson(), StringComparison.Ordinal);
+            Assert.DoesNotContain("certificate", item.ToJson(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("PRIVATE KEY", item.ToJson(), StringComparison.Ordinal);
+        });
     }
 
     [Fact(Timeout = TestTimeoutMilliseconds)]
@@ -96,9 +89,8 @@ public sealed class SecurityHandshakeTraceTests
         Assert.Single(ended.Events, item => item.Event == SecurityHandshakeEvent.Failed);
         Assert.Single(ended.Events, item => item.Event == SecurityHandshakeEvent.Stop);
         Assert.Equal(0, ended.Dropped);
-        Assert.All(
-            ended.Events,
-            item => Assert.DoesNotContain(SecretHost, item.ToJson(), StringComparison.Ordinal)
+        Assert.All(ended.Events, item =>
+            Assert.DoesNotContain(SecretHost, item.ToJson(), StringComparison.Ordinal)
         );
     }
 

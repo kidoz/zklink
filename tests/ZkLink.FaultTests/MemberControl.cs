@@ -478,8 +478,7 @@ internal sealed class MemberControl
         {
             start.ArgumentList.Add(argument);
         }
-        using var process =
-            Process.Start(start)
+        using var process = Process.Start(start)
             ?? throw new InvalidOperationException("Docker control could not start.");
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(token);
         guard.CancelAfter(actionGuard ?? ActionGuard);

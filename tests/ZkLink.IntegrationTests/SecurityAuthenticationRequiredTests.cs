@@ -47,13 +47,11 @@ public sealed class SecurityDigestRequiredTests
         var acl = await owner.GetAclAsync(path, token).ConfigureAwait(true);
         Assert.Equal(2, acl.Acl.Count);
         Assert.True(acl.Acl.All(entry => entry.Scheme == "digest"));
-        Assert.Contains(
-            acl.Acl,
-            entry => entry.Id.StartsWith(firstUser + ":", StringComparison.Ordinal)
+        Assert.Contains(acl.Acl, entry =>
+            entry.Id.StartsWith(firstUser + ":", StringComparison.Ordinal)
         );
-        Assert.Contains(
-            acl.Acl,
-            entry => entry.Id.StartsWith(secondUser + ":", StringComparison.Ordinal)
+        Assert.Contains(acl.Acl, entry =>
+            entry.Id.StartsWith(secondUser + ":", StringComparison.Ordinal)
         );
         foreach (var identity in new[] { first, second })
         {
